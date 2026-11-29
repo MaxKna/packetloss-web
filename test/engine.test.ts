@@ -298,6 +298,10 @@ describe('Tagesbudget für neue Atome', () => {
     expect(E.newToday).toBe(0)
     E.grade('a6', true, false, 0, false)
     expect(E.newToday).toBe(1)
+    // Eingestuftes Atom bleibt auch bei seiner ersten Bewertung „nicht neu“
+    E.advanceDay()
+    E.grade('a4', true, false, 0, true)
+    expect(E.newToday).toBe(0)
   })
 
   it('Üben gelernter Lektionen nie mit Hinweis', async () => {

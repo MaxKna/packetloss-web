@@ -320,12 +320,16 @@ export class Engine {
 
   /** Neu heute: verschiedene Atome, deren erstes `grade`-Ereignis auf heute fällt. `known` und `seed` zählen nicht. */
   get newToday(): number {
-    const first = new Map<string, number>()
+    // Neu ist ein Atom nur, wenn sein allererstes Ereignis eine Bewertung von heute ist.
+    // Eingestufte (known) oder vorbelegte (seed) Atome werden bei ihrer ersten Bewertung nicht neu.
+    const first = new Map<string, { day: number; at: string; kind: string }>()
     for (const e of this.events) {
-      if (e.kind === 'grade' && this.C.atoms[e.atomId]) first.set(e.atomId, Math.min(first.get(e.atomId) ?? Infinity, e.day))
+      if (e.kind === 'lesson' || !this.C.atoms[e.atomId]) continue
+      const f = first.get(e.atomId)
+      if (!f || e.day < f.day || (e.day === f.day && e.at < f.at)) first.set(e.atomId, { day: e.day, at: e.at, kind: e.kind })
     }
     let n = 0
-    for (const d of first.values()) if (d === this.day) n++
+    for (const f of first.values()) if (f.kind === 'grade' && f.day === this.day) n++
     return n
   }
   /** Atome der Abfragen einer Lektion, die noch keinen Lernstand haben */
