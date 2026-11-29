@@ -59,13 +59,14 @@ export function RBar({ r }: { r: number | undefined }) {
 
 /** Wortmarke „packet loss“: Das „o“ ist das verlorene Bit, ein gestrichelter Ring wie im App-Icon. */
 export function Wordmark({ size = 15 }: { size?: number }) {
-  // Ring so groß wie das „o“ der IBM Plex Mono SemiBold (x-Höhe ≈ 0,52 em), leicht unter der Grundlinie wie dessen Überhang
+  // Ring so groß wie das „o“ der IBM Plex Mono SemiBold (x-Höhe ≈ 0,52 em). Inline statt Flexbox: Die Unterkante eines
+  // eingebetteten SVG liegt im normalen Textfluss verlässlich auf der Grundlinie, vertical-align senkt es um den Überhang.
   const cell = size * 0.6, ring = size * 0.52, lw = Math.max(1.2, size * 0.09)
   const r = (ring - lw) / 2
   return (
-    <span class="mono nowrap" style={{ fontSize: `${size}px`, fontWeight: 600, color: 'var(--ink)', display: 'inline-flex', alignItems: 'baseline' }}>
+    <span class="mono nowrap" style={{ fontSize: `${size}px`, fontWeight: 600, color: 'var(--ink)', display: 'inline-block', lineHeight: 1, whiteSpace: 'nowrap' }}>
       packet l
-      <svg width={cell} height={ring} viewBox={`0 0 ${cell} ${ring}`} style={{ alignSelf: 'baseline', overflow: 'visible', marginBottom: `${-size * 0.01}px` }} aria-hidden="true">
+      <svg width={cell} height={ring} viewBox={`0 0 ${cell} ${ring}`} style={{ display: 'inline', verticalAlign: `${-size * 0.01}px`, overflow: 'visible' }} aria-hidden="true">
         <circle cx={cell / 2} cy={ring / 2} r={r} fill="none" stroke="var(--accent)" stroke-width={lw}
           stroke-dasharray={`${size * 0.1} ${size * 0.06}`} />
       </svg>
