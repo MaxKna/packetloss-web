@@ -192,3 +192,24 @@ export function BrandBanner({ addon }: { addon: Addon }) {
     </div>
   )
 }
+
+/** Streak der letzten sieben Tage */
+export function Week() {
+  const E = useE()
+  const on = new Set(E.state.streakHistory)
+  const names = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+  return (
+    <div class="week" role="img" aria-label={`Streak: ${E.shownStreak} Tage`}>
+      {[-6, -5, -4, -3, -2, -1, 0].map((off) => {
+        const d = E.day + off
+        const date = new Date(); date.setDate(date.getDate() + off)
+        return (
+          <div key={off}>
+            <i class={(on.has(d) ? 'on' : '') + (off === 0 ? ' today' : '')} />
+            <span class={off === 0 ? 'today' : ''}>{names[date.getDay()]}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}

@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // Rauchtest der Oberfläche: rendert alle Tabs und spielt jede Lektion aller geladenen Inhalte durch.
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'preact'
 import { act } from 'preact/test-utils'
 import { existsSync, readFileSync } from 'node:fs'
@@ -17,12 +17,31 @@ const ids = existsSync(join(root, 'sources.json'))
   : ['sample']
 const load = async () => new Content(await readCandidates(fsReader(root), ids, '0.4.0'))
 
-function mount(E: Engine) {
+let mounted: Element | null = null
+/** Rendert die App neu; die vorige wird abgebaut, damit ihr Router nicht mithört. `hash` simuliert einen Deep Link. */
+function mount(E: Engine, hash = '') {
+  if (mounted) act(() => { render(null, mounted!) })
+  history.replaceState(null, '', location.pathname + hash)
   document.body.innerHTML = '<div id="app"></div>'
   const el = document.getElementById('app')!
   act(() => { render(<App engine={E} />, el) })
+  mounted = el
   return el
 }
+afterEach(() => {
+  if (mounted) act(() => { render(null, mounted!) })
+  mounted = null
+})
+/** happy-dom kennt window.confirm nicht; die Rückfrage wird ersetzt */
+const stubConfirm = (answer: boolean) => {
+  const f = vi.fn((_?: string) => answer)
+  window.confirm = f
+  return f
+}
+const back = () => act(() => { history.back() })
+const forward = () => act(() => { history.forward() })
+const key = (k: string, target: EventTarget = document) =>
+  act(() => { target.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true })) })
 const click = (el: Element | null | undefined) => {
   if (!el) throw new Error('Element fehlt')
   act(() => { (el as HTMLElement).click() })
@@ -149,5 +168,126 @@ describe('Oberfläche', () => {
     act(() => E.startSession('review'))
     expect(document.body.textContent).toContain('wiederholung ·')
     expect(document.querySelectorAll('.opt').length).toBeGreaterThan(1)
+  })
+
+  it('Browser-Zurück navigiert innerhalb der App, auch aus einer Session heraus', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    const el = mount(E)
+    expect(location.hash).toBe('#/heute')
+    click(byText('.tabbar button', 'Kurse'))
+    expect(location.hash).toBe('#/kurse')
+    click(document.querySelector('.tile'))
+    const P = E.paths[0]!
+    expect(location.hash).toBe(`#/kurse/pfad/${P.id}`)
+    const idx = P.sections.findIndex((s) => Sec.firstPlayable(C.section(s)) !== undefined)
+    const sid = P.sections[idx]!
+    click(document.querySelectorAll('.secrow')[idx])
+    const secHash = `#/kurse/pfad/${P.id}/abschnitt/${sid}`
+    expect(location.hash).toBe(secHash)
+
+    back()
+    expect(E.coursesPath).toEqual([{ kind: 'path', id: P.id }])
+    expect(el.textContent).toContain(`pfad/${P.id}`)
+    back()
+    expect(E.coursesPath).toEqual([])
+    expect(el.textContent).toContain('Lernpfade')
+    back()
+    expect(E.tab).toBe('today')
+    expect(el.textContent).toContain('heute · git log --graph')
+    forward(); forward(); forward()
+    expect(E.tab).toBe('courses')
+    expect(location.hash).toBe(secHash)
+    expect(el.textContent).toContain('voraussetzungen')
+
+    // Session bekommt einen eigenen Eintrag; Zurück fragt nach
+    click(byText('.btn', 'Von vorn beginnen'))
+    expect(E.session).not.toBeNull()
+    expect(location.hash).toBe(`${secHash}/session`)
+    const ask = stubConfirm(false)
+    back()
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(E.session).not.toBeNull()
+    expect(location.hash).toBe(`${secHash}/session`)
+    ask.mockReturnValue(true)
+    back()
+    expect(E.session).toBeNull()
+    expect(location.hash).toBe(secHash)
+    expect(document.querySelector('.session')).toBeNull()
+    // Vorwärts in die beendete Session öffnet keine Session
+    forward()
+    expect(E.session).toBeNull()
+    expect(location.hash).toBe(secHash)
+
+    // Schließen-Knopf entfernt den Session-Eintrag wieder, Zurück führt danach zum Pfad
+    act(() => E.startSection('lesson', sid))
+    expect(location.hash).toBe(`${secHash}/session`)
+    click(document.querySelector('.session [aria-label="Session beenden"]'))
+    expect(E.session).toBeNull()
+    expect(location.hash).toBe(secHash)
+    back()
+    expect(E.coursesPath).toEqual([{ kind: 'path', id: P.id }])
+  })
+
+  it('übernimmt einen Deep Link und ignoriert Unbekanntes', async () => {
+    const C = await load()
+    const P = (new Engine(C, new MemoryKV())).paths[0]!
+    let E = new Engine(C, new MemoryKV())
+    let el = mount(E, `#/kurse/pfad/${P.id}`)
+    expect(E.tab).toBe('courses')
+    expect(el.textContent).toContain(`pfad/${P.id}`)
+    E = new Engine(C, new MemoryKV())
+    el = mount(E, '#/kurse/pfad/gibt-es-nicht/session')
+    expect(E.tab).toBe('courses')
+    expect(E.coursesPath).toEqual([])
+    expect(E.session).toBeNull()
+    expect(location.hash).toBe('#/kurse')
+    E = new Engine(C, new MemoryKV())
+    el = mount(E, '#/quatsch')
+    expect(E.tab).toBe('today')
+    expect(el.textContent).toContain('heute · git log --graph')
+  })
+
+  it('bedient eine Abfrage mit der Tastatur: 1–9 wählt, Enter prüft und geht weiter, Esc fragt nach', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    mount(E)
+    const atom = C.atomOrder.find((a) => (C.atoms[a]?.qs.length ?? 0) > 0)!
+    act(() => { E.grade(atom, false, false, 0, false); while (!E.isDue(atom)) E.advanceDay() })
+    act(() => E.startSession('review'))
+    const S = E.session!
+    const st = S.current!
+    const q = S.question(st)!
+    expect(document.querySelectorAll('.opt .key').length).toBe(Math.min(9, S.perm.length))
+    // Enter ohne Auswahl tut nichts, Prüfen ist gesperrt
+    key('Enter')
+    expect(S.checked).toBe(false)
+    key('2')
+    expect(S.sel).toBe(S.perm[1])
+    expect(document.querySelectorAll('.opt')[1]!.getAttribute('aria-checked')).toBe('true')
+    key(String(S.perm.indexOf(Q.answerIndex(q)!) + 1))
+    expect(S.sel).toBe(Q.answerIndex(q))
+    // Esc mitten in der Session: Rückfrage, abgelehnt bleibt die Session
+    const ask = stubConfirm(false)
+    key('Escape')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(E.session).toBe(S)
+    // Enter auf einer fokussierten Antwort prüft statt neu zu wählen
+    const opt = document.querySelectorAll<HTMLButtonElement>('.opt')[0]!
+    opt.focus()
+    key('Enter', opt)
+    expect(S.checked).toBe(true)
+    expect(document.querySelector('.foot.ok')).not.toBeNull()
+    // Nach dem Prüfen ändern Ziffern nichts mehr
+    key('1')
+    expect(S.sel).toBe(Q.answerIndex(q))
+    key('Enter')
+    expect(S.atEnd).toBe(true)
+    expect(document.body.textContent).toContain('wiederholung abgeschlossen')
+    // Am Ende schließt Esc ohne Rückfrage
+    key('Escape')
+    expect(ask).toHaveBeenCalledTimes(1)
+    expect(E.session).toBeNull()
+    expect(location.hash).toBe('#/heute')
   })
 })

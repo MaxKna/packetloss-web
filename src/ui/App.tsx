@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'preact/hooks'
 import { Engine, type Tab } from '../kernel/engine'
 import { DarkCtx, EngineCtx, useSystemDark } from './ctx'
-import { Icon } from './bits'
+import { Icon, Wordmark } from './bits'
+import { DebugMenu, Stats } from './Page'
+import { appVersion } from '../kernel/version'
+import { applyInitialLocation, startRouter } from './router'
 import { TodayView } from './Today'
 import { CoursesView } from './Courses'
 import { MemoryView } from './Memory'
@@ -11,7 +14,10 @@ import { SessionView } from './Session'
 export function App({ engine }: { engine: Engine }) {
   const [, setTick] = useState(0)
   const dark = useSystemDark()
+  // Deep Link vor dem ersten Rendern übernehmen
+  useState(() => applyInitialLocation(engine))
   useEffect(() => engine.subscribe(() => setTick((n) => n + 1)), [engine])
+  useEffect(() => startRouter(engine), [engine])
   // Wie scenePhase .active in iOS: beim Zurückkehren Uhr und Lernstand auffrischen
   useEffect(() => {
     const onVis = () => { if (document.visibilityState === 'visible') engine.activate() }
@@ -33,11 +39,9 @@ export function App({ engine }: { engine: Engine }) {
     <EngineCtx.Provider value={engine}>
       <DarkCtx.Provider value={dark}>
         <div class="app" aria-hidden={E.session ? 'true' : undefined}>
-          {E.tab === 'today' && <TodayView />}
-          {E.tab === 'courses' && <CoursesView />}
-          {E.tab === 'memory' && <MemoryView />}
-          {E.tab === 'settings' && <SettingsView />}
+          {/* Handy: Tabbar unten. Ab 900 px: feste Seitenleiste mit Wortmarke und Tagesstand. */}
           <nav class="tabbar" aria-label="Bereiche">
+            <div class="side-head desk"><span class="row" aria-label="Packet Loss" role="img"><Wordmark size={17} /><span class="cursor" /></span></div>
             <div class="column">
               {tabs.map((t) => (
                 <button key={t.id} type="button" aria-current={E.tab === t.id ? 'page' : undefined}
@@ -46,7 +50,20 @@ export function App({ engine }: { engine: Engine }) {
                 </button>
               ))}
             </div>
+            <div class="side-foot desk">
+              <div class="row side-stats"><Stats /></div>
+              <div class="row">
+                <span class="mono faint grow" style={{ fontSize: '11.5px' }}>tag {E.day + 1} · web {appVersion}</span>
+                <DebugMenu up />
+              </div>
+            </div>
           </nav>
+          <div class="main">
+            {E.tab === 'today' && <TodayView />}
+            {E.tab === 'courses' && <CoursesView />}
+            {E.tab === 'memory' && <MemoryView />}
+            {E.tab === 'settings' && <SettingsView />}
+          </div>
         </div>
         {E.session && <SessionView key={sessionKey(E)} />}
       </DarkCtx.Provider>

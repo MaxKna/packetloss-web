@@ -15,54 +15,56 @@ export function SettingsView() {
   const tips = E.state.langs.filter((l) => E.C.tips[l] !== undefined)
   const sample = E.C.sample
   return (
-    <TabPage>
+    <TabPage class="settings">
       <div class="stack6">
         <Eyebrow text={`${Fmt.int(E.state.xp)} xp gesamt · tagesziel ${Engine.goal} xp`} />
         <h1 class="h1">Einstellungen</h1>
       </div>
-      {E.C.langs.length > 0 && (
-        <div class="stack10">
-          <Label2 text="programmiersprachen" />
-          <Note text="Code erscheint in den Sprachen, die du auswählst. Bei mehreren schaltest du in jeder Aufgabe um. Die Konzepte sind überall gleich. Lektion 01 bis 03 von O-Klassen kommen ohne Code aus." />
-          <div class="wrap">
-            {E.C.langs.map((l) => (
-              <button key={l.id} type="button" class="pill" aria-pressed={E.state.langs.includes(l.id)}
-                onClick={() => setLangWarn(!E.toggleLang(l.id))}>{l.name}</button>
-            ))}
+      <div class="cols2">
+        {E.C.langs.length > 0 && (
+          <div class="stack10">
+            <Label2 text="programmiersprachen" />
+            <Note text="Code erscheint in den Sprachen, die du auswählst. Bei mehreren schaltest du in jeder Aufgabe um. Die Konzepte sind überall gleich. Lektion 01 bis 03 von O-Klassen kommen ohne Code aus." />
+            <div class="wrap">
+              {E.C.langs.map((l) => (
+                <button key={l.id} type="button" class="pill" aria-pressed={E.state.langs.includes(l.id)}
+                  onClick={() => setLangWarn(!E.toggleLang(l.id))}>{l.name}</button>
+              ))}
+            </div>
+            {langWarn && <p class="badc" style={{ fontSize: '13px', margin: 0 }}>Mindestens eine Sprache muss ausgewählt bleiben.</p>}
           </div>
-          {langWarn && <p class="badc" style={{ fontSize: '13px', margin: 0 }}>Mindestens eine Sprache muss ausgewählt bleiben.</p>}
-        </div>
-      )}
-      {Object.keys(sample).length > 0 && (
-        <div class="stack10">
-          <Label2 text="vorschau · o-klassen, lektion 02" />
-          <Note text="Gibt es in der Liste ein Element doppelt? Zwei Schleifen ineinander vergleichen jedes Paar: O(n²)." />
-          <CodeBlock code={sample} />
-        </div>
-      )}
-      {tips.length > 0 && (
-        <div class="stack10">
-          <Label2 text="sprachspezifisch · o-klassen, lektion 04" />
-          <div class="stack12">
-            {tips.map((l) => (
-              <div key={l} class="col" style={{ gap: '2px' }}>
-                <span class="mono muted" style={{ fontSize: '11.5px', fontWeight: 500 }}>{E.C.langName(l).toLowerCase()}</span>
-                <span style={{ fontSize: '14px' }}><Inline text={E.C.tips[l] ?? ''} /></span>
-              </div>
-            ))}
+        )}
+        {Object.keys(sample).length > 0 && (
+          <div class="stack10">
+            <Label2 text="vorschau · o-klassen, lektion 02" />
+            <Note text="Gibt es in der Liste ein Element doppelt? Zwei Schleifen ineinander vergleichen jedes Paar: O(n²)." />
+            <CodeBlock code={sample} />
           </div>
+        )}
+        {tips.length > 0 && (
+          <div class="stack10">
+            <Label2 text="sprachspezifisch · o-klassen, lektion 04" />
+            <div class="stack12">
+              {tips.map((l) => (
+                <div key={l} class="col" style={{ gap: '2px' }}>
+                  <span class="mono muted" style={{ fontSize: '11.5px', fontWeight: 500 }}>{E.C.langName(l).toLowerCase()}</span>
+                  <span style={{ fontSize: '14px' }}><Inline text={E.C.tips[l] ?? ''} /></span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+        <AddonSection />
+        <ContentSection />
+        <BackupSection />
+        <div class="stack10">
+          <Label2 text="debug" />
+          <div class="row" style={{ gap: '10px' }}>
+            <Btn s="outline" small full={false} onClick={() => E.advanceDay()}>Tag vorspulen</Btn>
+            <Btn s="outline" small full={false} onClick={() => confirmReset(E)}>Zurücksetzen</Btn>
+          </div>
+          <Note text={`Simulierter Tag ${E.day + 1}. Vorspulen lässt Wiederholungen fällig werden.`} />
         </div>
-      )}
-      <AddonSection />
-      <ContentSection />
-      <BackupSection />
-      <div class="stack10">
-        <Label2 text="debug" />
-        <div class="row" style={{ gap: '10px' }}>
-          <Btn s="outline" small full={false} onClick={() => E.advanceDay()}>Tag vorspulen</Btn>
-          <Btn s="outline" small full={false} onClick={() => confirmReset(E)}>Zurücksetzen</Btn>
-        </div>
-        <Note text={`Simulierter Tag ${E.day + 1}. Vorspulen lässt Wiederholungen fällig werden.`} />
       </div>
     </TabPage>
   )

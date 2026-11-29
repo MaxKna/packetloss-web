@@ -26,7 +26,7 @@ function BackLink({ text }: { text: string }) {
 function PathList() {
   const E = useE()
   return (
-    <TabPage>
+    <TabPage class="courses-list">
       <div class="stack6">
         <Eyebrow text={`${E.paths.length} lernpfade · ${new Set(E.paths.flatMap((p) => p.sections)).size} abschnitte`} />
         <h1 class="h1">Lernpfade</h1>
@@ -73,28 +73,34 @@ function PathDetail({ pid }: { pid: string }) {
   const P = E.path(pid) ?? E.paths[0]!, c = tint(pathTint(P.color))
   const total = P.sections.reduce((a, s) => a + Sec.minutes(E.C.section(s)), 0)
   return (
-    <TabPage>
+    <TabPage class="courses-path">
       <BackLink text="lernpfade" />
-      <div class="hero">
-        <Illo kind={P.art} color={c} class="ghost" />
-        <Eyebrow text={`pfad/${P.id}`} />
-        <h1 class="h1 big">{P.name}</h1>
-        <p class="lead">{P.desc}</p>
-        <div class="mono muted" style={{ fontSize: '12px' }}>{P.sections.length} abschnitte · {Fmt.dur(total)}</div>
-        <Segs path={P} />
-        {E.state.path === pid
-          ? <div class="mono" style={{ fontSize: '12px', color: c }}>● auf deiner startseite</div>
-          : <div><Btn s="outline" small full={false} onClick={() => E.setHomePath(pid)}>Auf die Startseite</Btn></div>}
-      </div>
-      <div class="stack10">
-        <Label2 text="abschnitte · empfohlene reihenfolge, jeder einzeln startbar" />
-        <div class="col">
-          {P.sections.map((sid, i) => (
-            <div key={sid}>
-              <SectionRow sid={sid} idx={i} P={P} />
-              <Hairline />
+      <div class="split">
+        <div class="split-side sticky">
+          <div class="hero">
+            <Illo kind={P.art} color={c} class="ghost" />
+            <Eyebrow text={`pfad/${P.id}`} />
+            <h1 class="h1 big">{P.name}</h1>
+            <p class="lead">{P.desc}</p>
+            <div class="mono muted" style={{ fontSize: '12px' }}>{P.sections.length} abschnitte · {Fmt.dur(total)}</div>
+            <Segs path={P} />
+            {E.state.path === pid
+              ? <div class="mono" style={{ fontSize: '12px', color: c }}>● auf deiner startseite</div>
+              : <div><Btn s="outline" small full={false} onClick={() => E.setHomePath(pid)}>Auf die Startseite</Btn></div>}
+          </div>
+        </div>
+        <div class="split-main">
+          <div class="stack10">
+            <Label2 text="abschnitte · empfohlene reihenfolge, jeder einzeln startbar" />
+            <div class="col">
+              {P.sections.map((sid, i) => (
+                <div key={sid}>
+                  <SectionRow sid={sid} idx={i} P={P} />
+                  <Hairline />
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </div>
     </TabPage>
@@ -145,7 +151,7 @@ function SectionDetail({ sid }: { sid: string }) {
   const others = E.pathsOf(sid).filter((p) => p.id !== P.id)
   const addon = E.C.addonOf(sid)
   return (
-    <TabPage>
+    <TabPage class="courses-section">
       <BackLink text={P.name.toLowerCase()} />
       {addon?.brand && <BrandBanner addon={addon} />}
       <div class="hero">
@@ -156,44 +162,50 @@ function SectionDetail({ sid }: { sid: string }) {
         <p class="lead">{s.desc}</p>
         {others.length > 0 && <div class="mono muted" style={{ fontSize: '12px' }}>auch im pfad {others.map((o) => o.name).join(', ')}</div>}
       </div>
-      <Panel><StartPanel sid={sid} s={s} st={st} c={c} /></Panel>
-      {s.learn && (
-        <div class="stack10">
-          <Label2 text="lernziele" />
-          <div class="stack8">
-            {s.learn.map((x) => (
-              <div key={x} class="row base" style={{ gap: '6px' }}>
-                <span class="mono" style={{ fontSize: '14px', color: c, width: '18px', flex: 'none' }}>→</span>
-                <span style={{ fontSize: '14.5px' }}>{x}</span>
+      <div class="split">
+        <div class="split-side sticky">
+          <Panel><StartPanel sid={sid} s={s} st={st} c={c} /></Panel>
+          {s.learn && (
+            <div class="stack10">
+              <Label2 text="lernziele" />
+              <div class="stack8">
+                {s.learn.map((x) => (
+                  <div key={x} class="row base" style={{ gap: '6px' }}>
+                    <span class="mono" style={{ fontSize: '14px', color: c, width: '18px', flex: 'none' }}>→</span>
+                    <span style={{ fontSize: '14.5px' }}>{x}</span>
+                  </div>
+                ))}
               </div>
-            ))}
+            </div>
+          )}
+          <div class="stack10">
+            <Label2 text="voraussetzungen" />
+            {s.prereq.length === 0 ? <Note text="Keine. Du kannst direkt einsteigen." /> : (
+              <>
+                <div class="wrap">
+                  {s.prereq.map((pid) => {
+                    const met = E.state.courses[pid] !== undefined
+                    return (
+                      <button key={pid} type="button" class="chip" style={met ? { color: 'var(--ok)', borderColor: 'color-mix(in srgb, var(--ok) 40%, transparent)' } : undefined}
+                        onClick={() => E.setCoursesPath([...E.coursesPath, { kind: 'section', id: pid }])}>
+                        {(met ? '✓ ' : '') + E.C.section(pid).name}
+                      </button>
+                    )
+                  })}
+                </div>
+                <Note text="Empfohlen, aber keine Pflicht." />
+              </>
+            )}
           </div>
         </div>
-      )}
-      <div class="stack10">
-        <Label2 text="voraussetzungen" />
-        {s.prereq.length === 0 ? <Note text="Keine. Du kannst direkt einsteigen." /> : (
-          <>
-            <div class="wrap">
-              {s.prereq.map((pid) => {
-                const met = E.state.courses[pid] !== undefined
-                return (
-                  <button key={pid} type="button" class="chip" style={met ? { color: 'var(--ok)', borderColor: 'color-mix(in srgb, var(--ok) 40%, transparent)' } : undefined}
-                    onClick={() => E.setCoursesPath([...E.coursesPath, { kind: 'section', id: pid }])}>
-                    {(met ? '✓ ' : '') + E.C.section(pid).name}
-                  </button>
-                )
-              })}
-            </div>
-            <Note text="Empfohlen, aber keine Pflicht." />
-          </>
-        )}
-      </div>
-      <div class="stack10">
-        <Label2 text="lektionen · eine pro tag" />
-        {Sec.allReal(s) ? <LessonRail sid={sid} color={c} openRow={openRow} setOpenRow={setOpenRow} />
-          : <Note text={`${s.lessons.length} Lektionen werden gerade erstellt.`} />}
-        {sid === 'bigo' && <Note text="Im Prototyp ist nur Lektion 01 spielbar. Später wird jede Lektion frühestens am Tag nach der vorherigen frei." />}
+        <div class="split-main">
+          <div class="stack10">
+            <Label2 text="lektionen · eine pro tag" />
+            {Sec.allReal(s) ? <LessonRail sid={sid} color={c} openRow={openRow} setOpenRow={setOpenRow} />
+              : <Note text={`${s.lessons.length} Lektionen werden gerade erstellt.`} />}
+            {sid === 'bigo' && <Note text="Im Prototyp ist nur Lektion 01 spielbar. Später wird jede Lektion frühestens am Tag nach der vorherigen frei." />}
+          </div>
+        </div>
       </div>
     </TabPage>
   )

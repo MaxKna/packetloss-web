@@ -23,6 +23,11 @@
   --gutter: 16px;
   --col: 560px;
   --tabbar: 56px;
+  /* Desktop (ab 900 px): Seitenleiste, breite Tabs, Lernfläche der Session */
+  --side: 232px;
+  --wide: 1180px;
+  --lesson: 780px;
+  --topo-h: 340px;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -78,12 +83,14 @@ input[type=file] { display: none; }
   border-bottom: 1px solid var(--line);
   padding-top: env(safe-area-inset-top);
 }
+.main { min-width: 0; }
 .topbar .column { display: flex; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 12px; }
 .topbar .stats { display: flex; align-items: center; gap: 14px; margin-left: auto; font-family: var(--mono); font-size: 12px; }
 .cursor { display: inline-block; width: 8px; height: 15px; background: var(--accent); margin-left: 2px; animation: blink 1.1s steps(1) infinite; }
 @keyframes blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .cursor { animation: none; } }
 .goalbar { width: 34px; height: 4px; border-radius: 2px; background: var(--line2); overflow: hidden; }
+.goalbar.wide { width: 100%; height: 6px; border-radius: 3px; }
 .goalbar > i { display: block; height: 100%; background: var(--ok); border-radius: 2px; }
 
 .page { display: flex; flex-direction: column; gap: 22px; padding-top: 20px; padding-bottom: calc(32px + var(--tabbar) + env(safe-area-inset-bottom)); }
@@ -101,6 +108,15 @@ input[type=file] { display: none; }
 .tabbar button { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--faint); font-size: 10.5px; font-weight: 500; }
 .tabbar button[aria-current=page] { color: var(--ink); }
 .tabbar svg { width: 24px; height: 24px; }
+.side-head { padding: 6px 12px 22px; }
+.side-foot { margin-top: auto; display: flex; flex-direction: column; gap: 10px; padding: 14px 12px 0; border-top: 1px solid var(--line); font-family: var(--mono); font-size: 12px; }
+.side-stats { gap: 14px; }
+
+/* Bereiche, die am Handy einfach untereinander stehen (wie die Seite selbst) und am Desktop ein Raster bilden */
+.split, .split-main, .split-side, .pair, .groups, .cols2 { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.topo-layout { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+/* Nur am Desktop */
+@media (max-width: 899.98px) { .desk { display: none !important; } }
 
 /* MARK: Bausteine */
 
@@ -231,6 +247,7 @@ code.inl { font-family: var(--mono); font-size: 13px; background: var(--codeBg);
 .menu button { display: flex; width: 100%; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 8px; font-size: 15px; }
 .menu button:hover { background: var(--sunk); }
 .menu button.danger { color: var(--bad); }
+.menu.up { top: auto; bottom: 34px; right: 0; }
 .iconbtn { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); }
 .iconbtn svg { width: 16px; height: 16px; }
 
@@ -257,6 +274,10 @@ code.inl { font-family: var(--mono); font-size: 13px; background: var(--codeBg);
 .opt.right { border: 2px solid var(--ok); background: var(--okSoft); padding: 11px 13px; }
 .opt.wrong { border: 2px solid var(--bad); background: var(--badSoft); padding: 11px 13px; }
 .opt:disabled { cursor: default; }
+.opt { display: flex; align-items: baseline; gap: 12px; }
+.key { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 5px; border: 1px solid var(--line2); background: var(--sunk); color: var(--muted); font-family: var(--mono); font-size: 11px; font-weight: 500; line-height: 1; align-self: center; }
+.opt.sel .key { border-color: var(--ink); color: var(--ink); }
+.token .key { margin-right: 8px; min-width: 18px; height: 18px; font-size: 10.5px; vertical-align: 1px; }
 .sentence { font-size: 17px; line-height: 2; margin: 0; }
 .blank { font-family: var(--mono); font-weight: 500; font-size: 17px; text-decoration: underline; text-underline-offset: 4px; white-space: pre; }
 .token { font-family: var(--mono); font-size: 14px; padding: 8px 12px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line2); color: var(--ink); }
@@ -291,7 +312,7 @@ code.inl { font-family: var(--mono); font-size: 13px; background: var(--codeBg);
 .week span.today { color: var(--ink); }
 
 /* Netzplan */
-.topo { position: relative; height: 340px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; touch-action: manipulation; }
+.topo { position: relative; height: var(--topo-h); background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; touch-action: manipulation; }
 .topo > svg.links { position: absolute; inset: 0; width: 100%; height: 100%; }
 .topo .node { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .topo .node .g { width: 54px; height: 38px; padding: 4px; border-radius: 8px; display: flex; }
@@ -304,3 +325,101 @@ code.inl { font-family: var(--mono); font-size: 13px; background: var(--codeBg);
 .splash { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
 .legend i { display: inline-block; }
 b, strong { font-weight: 600; }
+
+/* MARK: Zeiger und Fokus */
+
+.tile, .secrow, .chip, .pill, .opt, .token, .pcard, .back, .monolink, .rail .head, .git button, .topo .node, .tabbar button, .langtabs button, .iconbtn { cursor: pointer; }
+:is(.opt, .token, .pcard, .topo .node, .tile, .chip, .pill):disabled { cursor: default; }
+.opt:focus-visible, .tile:focus-visible, .pcard:focus-visible, .token:focus-visible, .chip:focus-visible, .pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.tabbar button:focus-visible, .secrow:focus-visible, .rail .head:focus-visible, .git button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.topo .node:focus-visible { outline: none; }
+.topo .node:focus-visible .g { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled) { opacity: .9; }
+  .btn.outline:hover:not(:disabled) { opacity: 1; background: var(--sunk); border-color: var(--muted); }
+  .tile { transition: transform .12s ease-out, border-color .12s, box-shadow .12s; }
+  .tile:hover { border-color: var(--line2); box-shadow: 0 6px 22px rgba(0,0,0,.07); transform: translateY(-1px); }
+  .secrow, .rail .head, .git button .r { transition: background .1s; }
+  .secrow:hover .name, .rail .head:hover > span:nth-child(2) { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+  .git button:hover .t { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line2); }
+  .chip:hover, .pill:hover:not([aria-pressed=true]), .token:hover:not(:disabled) { border-color: var(--muted); }
+  .opt:hover:not(:disabled):not(.sel) { border-color: var(--muted); background: color-mix(in srgb, var(--surface) 70%, var(--sunk)); }
+  .opt:hover:not(:disabled) .key { color: var(--ink); }
+  .pcard:hover:not(:disabled) { border-color: var(--muted); color: var(--muted); }
+  .topo .node:hover:not(:disabled) .g { filter: brightness(0.97); outline: 1px solid var(--line2); outline-offset: 2px; }
+  .back:hover, .monolink:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .back:hover { color: var(--ink); }
+  .iconbtn:hover { color: var(--ink); background: var(--sunk); border-radius: 6px; }
+  .tabbar button:hover:not([aria-current=page]) { color: var(--ink2); }
+  .langtabs button:hover { color: var(--ink); }
+  .toggle:hover { filter: brightness(0.97); }
+  .menu-wrap .iconbtn:hover { color: var(--ink); }
+}
+
+/* MARK: Desktop ab 900 px
+
+   Handy (darunter): eine Spalte, Tabbar unten, alles wie gehabt.
+   Desktop: feste Seitenleiste links, Inhalt bis --wide breit und je Tab mehrspaltig,
+   Session als zentrierte Lernfläche (--lesson), Netzplan breiter mit Info-Panel daneben. */
+
+@media (min-width: 900px) {
+  .app { display: grid; grid-template-columns: var(--side) minmax(0, 1fr); align-items: start; }
+  .topbar { display: none; }
+
+  .tabbar {
+    position: sticky; top: 0; left: auto; right: auto; bottom: auto;
+    grid-column: 1; grid-row: 1; height: 100dvh;
+    display: flex; flex-direction: column;
+    padding: 22px 12px 18px; border-top: 0; border-right: 1px solid var(--line);
+  }
+  .tabbar .column { flex-direction: column; height: auto; max-width: none; padding: 0; margin: 0; gap: 2px; }
+  .tabbar button { flex: none; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 9px 12px; border-radius: 8px; font-size: 14.5px; color: var(--muted); }
+  .tabbar button[aria-current=page] { background: var(--sunk); color: var(--ink); font-weight: 600; }
+  .tabbar svg { width: 20px; height: 20px; }
+  .main { grid-column: 2; grid-row: 1; }
+
+  .page { max-width: var(--wide); padding: 40px 40px 64px; gap: 28px; margin: 0 auto; }
+  .page .lead { max-width: 68ch; }
+
+  /* Zweispaltig mit Haupt- und Seitenspalte */
+  .split { display: grid; gap: 28px 40px; align-items: start; }
+  .split-side.sticky { position: sticky; top: 40px; }
+  .today .split { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
+  .courses-path .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr); }
+  .courses-section .split { grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); }
+  .courses-path .hero .ghost, .courses-section .hero .ghost { width: 210px; height: 140px; }
+
+  /* Kurse: Lernpfade im Raster, 2–3 Spalten je nach Breite */
+  .courses-list .tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 18px; }
+  .courses-list .tile .art { height: 124px; padding: 20px 40px; }
+  .courses-list .tile .body { padding: 14px 16px 16px; }
+
+  /* Gedächtnis: Raster und Kurve nebeneinander, Konzepte in Spalten */
+  .pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 28px 40px; align-items: start; }
+  .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 28px 40px; align-items: start; }
+
+  /* Einstellungen: zwei Spalten */
+  .cols2 { display: block; columns: 2; column-gap: 48px; }
+  .cols2 > * { break-inside: avoid; margin-bottom: 30px; }
+
+  /* Session: zentrierte Lernfläche */
+  .session .column { max-width: var(--lesson); padding: 0 32px; }
+  .session .top .column { padding-top: 18px; padding-bottom: 14px; }
+  .session .content { padding-top: 28px; padding-bottom: 40px; gap: 18px; }
+  .foot .column { padding-top: 18px; padding-bottom: 22px; }
+  .foot .btn:not(.small) { padding: 12px 20px; }
+  .opts { gap: 10px; }
+  .opt { padding: 14px 16px; font-size: 15.5px; }
+  .opt.sel, .opt.right, .opt.wrong { padding: 13px 15px; }
+  .cards { max-width: 560px; }
+  .glyphbox svg { height: 150px; }
+
+  /* Netzplan: größer, Info-Panel daneben */
+  .session.wide .column { max-width: var(--wide); }
+  .session.wide { --topo-h: clamp(380px, 58vh, 560px); }
+  .topo-layout { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .topo-layout > .infopanel { position: sticky; top: 0; min-height: 120px; }
+  .topo .node .g { width: 64px; height: 44px; }
+  .topo .node .lbl { font-size: 10.5px; }
+}

@@ -4,23 +4,14 @@ import { Engine } from '../kernel/engine'
 import { useE } from './ctx'
 import { Icon, Wordmark } from './bits'
 
-/** Kopfzeile wie im Prototyp: packet loss▌ · Streak · Tagesziel */
+/** Kopfzeile wie im Prototyp: packet loss▌ · Streak · Tagesziel. Ab 900 px übernimmt die Seitenleiste. */
 export function TopBar({ showDebug = true }: { showDebug?: boolean }) {
-  const E = useE()
-  const st = E.shownStreak, x = E.xpToday, goal = Engine.goal
   return (
     <header class="topbar">
       <div class="column">
         <span class="row" aria-label="Packet Loss" role="img"><Wordmark size={15} /><span class="cursor" /></span>
         <div class="stats">
-          <span class="row" style={{ gap: '4px', color: st > 0 ? 'var(--warn)' : 'var(--muted)' }} aria-label={`Streak ${st} Tage`}>
-            <span style={{ width: '13px', height: '13px', display: 'inline-flex' }}>{Icon.flame()}</span>
-            <b style={{ fontWeight: 600, color: st > 0 ? 'var(--warn)' : 'var(--ink)' }}>{st}</b>d
-          </span>
-          <span class="row nowrap" style={{ gap: '5px' }} aria-label={`Tagesziel: ${x} von ${goal} XP`}>
-            <span class="goalbar"><i style={{ width: `${Math.min(1, x / goal) * 100}%` }} /></span>
-            <b style={{ fontWeight: 600 }}>{Math.min(x, goal)}</b><span class="muted">/{goal} xp</span>
-          </span>
+          <Stats />
           {showDebug && <DebugMenu />}
         </div>
       </div>
@@ -28,8 +19,26 @@ export function TopBar({ showDebug = true }: { showDebug?: boolean }) {
   )
 }
 
+/** Streak und Tagesziel */
+export function Stats() {
+  const E = useE()
+  const st = E.shownStreak, x = E.xpToday, goal = Engine.goal
+  return (
+    <>
+      <span class="row" style={{ gap: '4px', color: st > 0 ? 'var(--warn)' : 'var(--muted)' }} aria-label={`Streak ${st} Tage`}>
+        <span style={{ width: '13px', height: '13px', display: 'inline-flex' }}>{Icon.flame()}</span>
+        <b style={{ fontWeight: 600, color: st > 0 ? 'var(--warn)' : 'var(--ink)' }}>{st}</b>d
+      </span>
+      <span class="row nowrap" style={{ gap: '5px' }} aria-label={`Tagesziel: ${x} von ${goal} XP`}>
+        <span class="goalbar"><i style={{ width: `${Math.min(1, x / goal) * 100}%` }} /></span>
+        <b style={{ fontWeight: 600 }}>{Math.min(x, goal)}</b><span class="muted">/{goal} xp</span>
+      </span>
+    </>
+  )
+}
+
 /** Debug-Menü: Tag vorspulen, Zurücksetzen */
-function DebugMenu() {
+export function DebugMenu({ up = false }: { up?: boolean }) {
   const E = useE()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -45,7 +54,7 @@ function DebugMenu() {
     <div class="menu-wrap" ref={ref}>
       <button type="button" class="iconbtn" aria-label="Debug" aria-expanded={open} onClick={() => setOpen(!open)}>{Icon.bug()}</button>
       {open && (
-        <div class="menu" role="menu">
+        <div class={up ? 'menu up' : 'menu'} role="menu">
           <div class="hd">Debug · Tag {E.day + 1}</div>
           <button type="button" role="menuitem" onClick={() => { E.advanceDay(); setOpen(false) }}>
             <span class="iconbtn">{Icon.forward()}</span>Tag vorspulen
@@ -64,11 +73,11 @@ export function confirmReset(E: Engine) {
 }
 
 /** Scroll-Container für Tabs */
-export function TabPage({ children }: { children: ComponentChildren }) {
+export function TabPage({ children, class: cls }: { children: ComponentChildren; class?: string }) {
   return (
     <>
       <TopBar />
-      <main class="column page">{children}</main>
+      <main class={cls ? `column page ${cls}` : 'column page'}>{children}</main>
     </>
   )
 }

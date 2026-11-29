@@ -68,13 +68,15 @@ describe('Lektion', () => {
     expect(S.steps.slice(1).map((s) => (s.t === 'q' ? s.v : -1))).toEqual([0, 1, 0])
   })
 
-  it('Einstufungsfrage richtig → Überspringen: Entdecken entfällt, boost startet bei S=5', async () => {
+  it('Einstufungsfrage richtig → Überspringen: Entdecken entfällt, boost startet bei S=5 (ab Fortgeschritten)', async () => {
     const spec = basic(); spec.checkFirst = ['a']
+    spec.sections = spec.sections.map((x) => (x.id === 'a' ? { ...x, level: 'Fortgeschritten' } : x))
     const { E } = engine(await compose([source(spec)]))
     E.startSection('lesson', 'a')
     const S = E.session!
     expect(S.steps.map((s) => s.t)).toEqual(['check', 'cardSearch', 'q'])
     expect(S.perm).toEqual([0, 1]) // feste Reihenfolge
+    expect(S.canSkip).toBe(true)
     answer(S, true)
     expect(S.ok).toBe(true)
     S.skipExplore()
@@ -83,6 +85,26 @@ describe('Lektion', () => {
     answer(S, true)
     expect(E.mem.a1!.s).toBe(5)
     expect(S.lastGraded).toBe(5)
+  })
+
+  it('Basic: kein Überspringen nach richtiger Einstufungsfrage, alle Schritte laufen', async () => {
+    const spec = basic(); spec.checkFirst = ['a']
+    const { E } = engine(await compose([source(spec)]))
+    E.startSection('lesson', 'a')
+    const S = E.session!
+    expect(E.C.section('a').level).toBe('Basic')
+    expect(S.canSkip).toBe(false)
+    answer(S, true)
+    expect(S.ok).toBe(true)
+    S.skipExplore()                       // ohne Wirkung
+    expect(S.i).toBe(0)
+    expect(S.boost).toBe(false)
+    expect(S.steps.map((s) => s.t)).toEqual(['check', 'cardSearch', 'q'])
+    S.next()
+    expect(S.current!.t).toBe('cardSearch')
+    finishCards(S); S.next()
+    answer(S, true)
+    expect(E.mem.a1!.s).toBe(2)           // kein Boost
   })
 
   it('„Weiß ich nicht“ wird nicht bewertet', async () => {
@@ -145,6 +167,40 @@ describe('Kurs-Einstufung', () => {
     E.endSession()
     E.startSession('lesson', { topic: 'a', lesson: 0 })
     expect(E.session!.steps[0]).toBeDefined()
+  })
+})
+
+describe('Angebot aus der Kurs-Einstufung', () => {
+  const offerSession = async (level?: string) => {
+    const spec = basic(); spec.checkFirst = ['a']; spec.placement = { a: [{ lesson: 0 }] }
+    if (level) spec.sections = spec.sections.map((x) => (x.id === 'a' ? { ...x, level } : x))
+    const { E } = engine(await compose([source(spec)]))
+    E.startSection('placement', 'a')
+    const P = E.session!
+    P.select(Q.answerIndex(P.question(P.current!)!)!); P.cpAnswer(false)
+    expect(E.state.place?.[0]).toBe('known')
+    E.endSession()
+    E.startSession('lesson', { topic: 'a', lesson: 0 })
+    const S = E.session!
+    expect(S.steps.map((s) => s.t)).toEqual(['offer', 'cardSearch', 'q'])
+    return { E, S }
+  }
+
+  it('Basic: nur Weiter, alle Schritte laufen', async () => {
+    const { S } = await offerSession()
+    expect(S.canSkip).toBe(false)
+    S.skipExplore()
+    expect(S.current!.t).toBe('offer')
+    S.next()
+    expect(S.current!.t).toBe('cardSearch')
+  })
+
+  it('Fortgeschritten: zu den Abfragen springen wie bisher', async () => {
+    const { S } = await offerSession('Fortgeschritten')
+    expect(S.canSkip).toBe(true)
+    S.skipExplore()
+    expect(S.current!.t).toBe('q')
+    expect(S.boost).toBe(true)
   })
 })
 

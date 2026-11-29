@@ -8,30 +8,36 @@ export function MemoryView() {
   const E = useE()
   const groups = E.C.sectionOrder.filter((s) => E.state.courses[s] !== undefined && E.C.atomsOf(s).length > 0)
   return (
-    <TabPage>
+    <TabPage class="memory">
       <div class="stack6">
         <Eyebrow text={`${Object.keys(E.mem).length} konzepte in der wiederholung`} />
         <h1 class="h1">Gedächtnis</h1>
       </div>
-      <div class="stack10">
-        <Label2 text="aktivität · 12 wochen" />
-        <Heatmap />
+      <div class="pair">
+        <div class="stack10">
+          <Label2 text="aktivität · 12 wochen" />
+          <Heatmap />
+        </div>
+        <Panel>
+          <ForgettingCurve />
+          <div class="legend">
+            <span><i style={{ width: '14px', height: '2px', background: 'var(--accent)' }} />mit wiederholung</span>
+            <span><i style={{ width: '14px', height: '2px', background: 'var(--bad)' }} />ohne</span>
+            <span><i style={{ width: '14px', height: 0, borderTop: '1px dashed var(--line2)' }} />schwelle 90%</span>
+          </div>
+          <Note text="R ist die geschätzte Chance, dass du ein Konzept gerade noch weißt. Fällt R auf 90 %, kommt es wieder dran. Jede richtige Antwort verlängert den Abstand etwa um den Faktor 2,5. Die Stufen 1 bis 6 stehen für 1 Tag bis 6 Monate. Wer Stufe 6 besteht, hat das Konzept im Langzeitgedächtnis." />
+        </Panel>
       </div>
-      <Panel>
-        <ForgettingCurve />
-        <div class="legend">
-          <span><i style={{ width: '14px', height: '2px', background: 'var(--accent)' }} />mit wiederholung</span>
-          <span><i style={{ width: '14px', height: '2px', background: 'var(--bad)' }} />ohne</span>
-          <span><i style={{ width: '14px', height: 0, borderTop: '1px dashed var(--line2)' }} />schwelle 90%</span>
+      {groups.length > 0 && (
+        <div class="groups">
+          {groups.map((sid) => (
+            <div key={sid} class="col">
+              <Label2 text={E.C.section(sid).name.toLowerCase() + (sid === 'bigo' ? ' · lektion 01' : '')} />
+              {E.C.atomsOf(sid).map((aid) => <div key={aid}><AtomRow aid={aid} /><Hairline /></div>)}
+            </div>
+          ))}
         </div>
-        <Note text="R ist die geschätzte Chance, dass du ein Konzept gerade noch weißt. Fällt R auf 90 %, kommt es wieder dran. Jede richtige Antwort verlängert den Abstand etwa um den Faktor 2,5. Die Stufen 1 bis 6 stehen für 1 Tag bis 6 Monate. Wer Stufe 6 besteht, hat das Konzept im Langzeitgedächtnis." />
-      </Panel>
-      {groups.map((sid) => (
-        <div key={sid} class="col">
-          <Label2 text={E.C.section(sid).name.toLowerCase() + (sid === 'bigo' ? ' · lektion 01' : '')} />
-          {E.C.atomsOf(sid).map((aid) => <div key={aid}><AtomRow aid={aid} /><Hairline /></div>)}
-        </div>
-      ))}
+      )}
       <Note text="Dein Fortschritt wird nur in diesem Browser gespeichert. Sichern kannst du ihn in den Einstellungen als Datei." />
     </TabPage>
   )

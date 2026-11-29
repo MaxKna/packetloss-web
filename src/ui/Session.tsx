@@ -5,31 +5,36 @@ import { Fmt, Q, type LessonStep, type Question } from '../kernel/content'
 import { Engine } from '../kernel/engine'
 import { isCheck, type SessionModel, type Step } from '../kernel/session'
 import { useE, useTint } from './ctx'
-import { BrandMark, Btn, Callout, CodeBlock, FbText, Foot, H2, Hairline, Icon, Inline, Label2, Note, Tag2 } from './bits'
+import { BrandMark, Btn, Callout, CodeBlock, FbText, Foot, H2, Hairline, Icon, Inline, Label2, Note, Tag2, Week } from './bits'
 import { DeviceGlyph } from './Devices'
 import { TopologyView } from './Topology'
+import { leaveSession } from './router'
 
 export function SessionView() {
   const E = useE(), tint = useTint()
   const S = E.session!
   const color = tint(E.colorOfSession(S))
   const scroller = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
   useEffect(() => { scroller.current?.scrollTo(0, 0) }, [S.i])
   useEffect(() => {
     const prev = document.body.style.overflow
     document.body.style.overflow = 'hidden'
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') E.endSession() }
-    document.addEventListener('keydown', esc)
-    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', esc) }
+    const onKey = (e: KeyboardEvent) => onSessionKey(E, e, root.current)
+    document.addEventListener('keydown', onKey)
+    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', onKey) }
   }, [])
   const addon = S.kind === 'lesson' ? E.C.addonOf(S.section) : undefined
   const total = S.steps.length, n = Math.min(S.i + 1, total)
+  const wide = !S.atEnd && S.current?.t === 'topology'
   return (
-    <div class="session" role="dialog" aria-modal="true" aria-label="Session">
+    <div class={wide ? 'session wide' : 'session'} role="dialog" aria-modal="true" aria-label="Session" ref={root}>
       <div class="top">
         <div class="column">
-          <button type="button" class="iconbtn" aria-label="Session beenden" onClick={() => E.endSession()}>{Icon.close()}</button>
-          <div class="progress"><i style={{ width: `${S.progress * 100}%`, background: color }} /></div>
+          <button type="button" class="iconbtn" aria-label="Session beenden" title="Session beenden (Esc)" onClick={() => leaveSession(E)}>{Icon.close()}</button>
+          <div class="progress" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={S.atEnd ? total : S.i}>
+            <i style={{ width: `${S.progress * 100}%`, background: color }} />
+          </div>
           <span class="mono muted tnum" style={{ fontSize: '12px' }}>{S.atEnd ? 'fertig' : `${Fmt.pad(n)}/${Fmt.pad(total)}`}</span>
         </div>
         {addon?.brand && <div class="column" style={{ paddingBottom: '6px' }}><BrandMark addon={addon} size={13} color={color} /></div>}
@@ -40,6 +45,32 @@ export function SessionView() {
       <FootView S={S} />
     </div>
   )
+}
+
+/**
+ * Tastatur in der Session: 1–9 wählt eine Antwort, Enter löst den Hauptknopf unten aus (Prüfen, Weiter …),
+ * Escape verlässt die Session mit Rückfrage. Steht der Fokus auf einem anderen Knopf, bleibt Enter dessen Klick.
+ */
+export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | null) {
+  const S = E.session
+  if (!S || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.repeat) return
+  const t = e.target instanceof HTMLElement ? e.target : null
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
+  if (e.key === 'Escape') { e.preventDefault(); leaveSession(E); return }
+  const st = S.current
+  if (/^[1-9]$/.test(e.key)) {
+    if (!st || S.checked || !S.question(st)) return
+    const idx = S.perm[Number(e.key) - 1]
+    if (idx !== undefined) { e.preventDefault(); S.select(idx) }
+    return
+  }
+  if (e.key === 'Enter') {
+    const btn = t?.closest('button')
+    if (btn && !btn.matches('.opt, .token')) return
+    const foot = [...(root?.querySelectorAll<HTMLButtonElement>('.foot .btn') ?? [])].filter((b) => !b.disabled)
+    const main = foot[foot.length - 1]
+    if (main) { e.preventDefault(); main.click() }
+  }
 }
 
 function Content({ S, color }: { S: SessionModel; color: string }) {
@@ -56,13 +87,18 @@ function Content({ S, color }: { S: SessionModel; color: string }) {
 function Offer({ S }: { S: SessionModel }) {
   const E = useE()
   const known = E.placeResult(S.section, S.lessonIndex) === 'known'
+  const text = !S.canSkip
+    ? (known
+      ? 'Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. In Basic-Abschnitten gehst du trotzdem alle Schritte durch, das festigt die Grundlagen.'
+      : 'In Basic-Abschnitten gehst du alle Schritte durch, auch die zum Ausprobieren. Das festigt die Grundlagen.')
+    : known
+      ? 'Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. Du kannst sie trotzdem ganz durchgehen oder direkt zu den Abfragen springen.'
+      : 'Du kannst den Teil zum Ausprobieren überspringen und direkt zu den Abfragen gehen. Richtige Antworten starten dann eine Stufe höher.'
   return (
     <>
       <Tag2 text="aus deiner einstufung" color="var(--muted)" />
       <H2 t={known ? 'Das kennst du schon' : 'Einiges davon kennst du schon'} />
-      <p class="lead">{known
-        ? 'Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. Du kannst sie trotzdem ganz durchgehen oder direkt zu den Abfragen springen.'
-        : 'Du kannst den Teil zum Ausprobieren überspringen und direkt zu den Abfragen gehen. Richtige Antworten starten dann eine Stufe höher.'}</p>
+      <p class="lead">{text}</p>
     </>
   )
 }
@@ -86,6 +122,7 @@ function FootView({ S }: { S: SessionModel }) {
       return <Foot><Btn disabled={!S.exploreReady} onClick={() => S.next()}>{label}</Btn></Foot>
     }
     case 'offer':
+      if (!S.canSkip) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>
       return <Foot><div class="btnrow"><Btn s="outline" onClick={() => S.next()}>Alles machen</Btn><Btn onClick={() => S.skipExplore()}>Zu den Abfragen</Btn></div></Foot>
     case 'cp':
       return <Foot><div class="btnrow"><Btn s="outline" onClick={() => S.cpAnswer(true)}>Weiß ich nicht</Btn><Btn disabled={S.sel === null} onClick={() => S.cpAnswer(false)}>Weiter</Btn></div></Foot>
@@ -107,6 +144,15 @@ function QuestionFoot({ S, st }: { S: SessionModel; st: Step }) {
     )
   }
   if (isCheck(st)) {
+    if (S.ok && !S.canSkip) {
+      return (
+        <Foot kind="ok">
+          <div class="verdict okc">✓ richtig · das kennst du schon</div>
+          <FbText t={q.explain + ' In Basic-Abschnitten gehst du trotzdem alle Schritte durch. Das festigt die Grundlagen.'} />
+          <Btn s="ok" onClick={() => S.next()}>Weiter</Btn>
+        </Foot>
+      )
+    }
     if (S.ok) {
       return (
         <Foot kind="ok">
@@ -181,14 +227,16 @@ function Options({ S, q }: { S: SessionModel; q: Question }) {
   const opts = Q.options(q), ans = Q.answerIndex(q)
   return (
     <div class="opts" role="radiogroup">
-      {S.perm.map((i) => {
+      {S.perm.map((i, pos) => {
         const selected = S.sel === i
         const right = S.checked && i === ans
         const wrong = S.checked && selected && i !== ans
         const cls = ['opt', q.mono ? 'mono' : '', right ? 'right' : wrong ? 'wrong' : selected ? 'sel' : ''].filter(Boolean).join(' ')
         return (
-          <button key={i} type="button" role="radio" aria-checked={selected} class={cls} disabled={S.checked} onClick={() => S.select(i)}>
-            {opts[i]}
+          <button key={i} type="button" role="radio" aria-checked={selected} class={cls} disabled={S.checked} onClick={() => S.select(i)}
+            aria-keyshortcuts={pos < 9 ? String(pos + 1) : undefined}>
+            {pos < 9 && <span class="key desk" aria-hidden="true">{pos + 1}</span>}
+            <span class="grow">{opts[i]}</span>
           </button>
         )
       })}
@@ -209,8 +257,11 @@ function Fill({ S, q, color }: { S: SessionModel; q: Question; color: string }) 
         {parts.length > 1 ? parts[1] : ''}
       </p>
       <div class="wrap">
-        {S.perm.map((i) => (
-          <button key={i} type="button" class={`token ${S.sel === i ? 'used' : ''}`} disabled={S.checked} onClick={() => S.select(i)}>{tokens[i]}</button>
+        {S.perm.map((i, pos) => (
+          <button key={i} type="button" class={`token ${S.sel === i ? 'used' : ''}`} disabled={S.checked} onClick={() => S.select(i)}
+            aria-keyshortcuts={pos < 9 ? String(pos + 1) : undefined}>
+            {pos < 9 && <span class="key desk" aria-hidden="true">{pos + 1}</span>}{tokens[i]}
+          </button>
         ))}
       </div>
     </>
@@ -425,26 +476,6 @@ function Results({ S }: { S: SessionModel }) {
       )}
       {L && next !== undefined && <Note mono text={`als nächstes: ${Fmt.pad(next + 1)} · ${(L.t ?? '').toLowerCase()} · ${L.k.split(':')[0] ?? ''}`} />}
     </>
-  )
-}
-
-function Week() {
-  const E = useE()
-  const on = new Set(E.state.streakHistory)
-  const names = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
-  return (
-    <div class="week" role="img" aria-label={`Streak: ${E.shownStreak} Tage`}>
-      {[-6, -5, -4, -3, -2, -1, 0].map((off) => {
-        const d = E.day + off
-        const date = new Date(); date.setDate(date.getDate() + off)
-        return (
-          <div key={off}>
-            <i class={(on.has(d) ? 'on' : '') + (off === 0 ? ' today' : '')} />
-            <span class={off === 0 ? 'today' : ''}>{names[date.getDay()]}</span>
-          </div>
-        )
-      })}
-    </div>
   )
 }
 

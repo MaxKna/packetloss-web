@@ -28,7 +28,7 @@ Node 22 oder neuer.
 | `src/kernel/session.ts` | Lektion, Wiederholung, Kurs-Einstufung (Port von `SessionModel.swift`) |
 | `src/kernel/store.ts` | Ereignisse und AppState, localStorage, Sicherung |
 | `src/kernel/palette.ts` | Farben hell/dunkel aus `Theme.swift` |
-| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan, Geräte-Piktogramme, Illustrationen |
+| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan, Geräte-Piktogramme, Illustrationen; `router.ts` hält Tab, Pfad und Session im Browser-Verlauf (Hash) |
 | `public/content/` | Inhalte, die mit ausgeliefert werden. Eingecheckt ist nur `sample/`. |
 | `deploy/` | Dockerfile, nginx-Konfiguration und Server-Compose |
 | `tools/` | Inhalte synchronisieren, `sources.json` schreiben, Deploy |
@@ -39,7 +39,7 @@ Wie in der iOS-App:
 
 - R = 0,9^(t/S). Ein Atom ist fällig ab t ≥ round(S).
 - Richtig: S × 2,5. Falsch: S × 0,3, mindestens 1.
-- Neue Atome: richtig S = 2, nach „Entdecken überspringen“ S = 5, falsch S = 1.
+- Neue Atome: richtig S = 2, nach „Entdecken überspringen“ S = 5 (Überspringen gibt es nur ab Fortgeschritten, nicht in Basic-Abschnitten), falsch S = 1.
 - Einstufung „bekannt“: S = 7, das entspricht Stufe 3.
 - Bewertet wird nur der erste Versuch. Falsche Antworten kommen in derselben Session in einer anderen Variante wieder.
 - Eine neue Lektion pro Abschnitt und Tag; gelernte Lektionen lassen sich jederzeit üben.
@@ -118,7 +118,7 @@ Bis zum ersten Deploy liefert Caddy 502. Danach: `tools/deploy-homeserver.sh`.
 - **Speicher:** localStorage statt SwiftData/CloudKit, kein Sync zwischen Geräten. Dafür Export und Import als Datei. Änderungen in einem zweiten Tab desselben Browsers werden übernommen.
 - **Inhalte:** kein Download, keine Signaturprüfung, keine Update-Anzeige; Inhalte kommen mit dem Deploy. Logos aus dem Asset-Katalog gibt es nicht, Add-ons zeigen ihren Schriftzug.
 - **Kurs-Einstufung:** die Ergebnisseite nennt den eingestuften Abschnitt (iOS bezieht sie fest auf O-Klassen).
-- **Bedienung:** keine Haptik; Escape schließt Menü und Session. SF Symbols sind durch eigene SVG-Symbole ersetzt, die Vergessenskurve ist ein SVG statt Swift Charts.
+- **Bedienung:** keine Haptik. Ab 900 px Breite Seitenleiste statt Tabbar und mehrspaltige Tabs. In der Session wählen 1–9 eine Antwort, Enter prüft bzw. geht weiter, Escape verlässt sie (mit Rückfrage, solange sie läuft). Tab, Pfad, Abschnitt und Session stehen im Hash, Browser-Zurück navigiert innerhalb der App. SF Symbols sind durch eigene SVG-Symbole ersetzt, die Vergessenskurve ist ein SVG statt Swift Charts.
 - **Karten-Spiel:** verlangt ein Schritt mehr verschiedene Zahlen, als der Bereich hergibt, nimmt die Webversion so viele wie möglich (iOS hinge in einer Endlosschleife).
 
 ## Versionen

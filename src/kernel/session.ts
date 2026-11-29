@@ -246,7 +246,17 @@ export class SessionModel {
     this.changed()
   }
 
+  /**
+   * Darf der Entdecken-Teil übersprungen werden? Nicht in Basic-Abschnitten: Dort laufen immer alle Schritte,
+   * auch nach richtiger Einstufungsfrage oder bekannter Lektion aus der Kurs-Einstufung. Ab Fortgeschritten wie bisher.
+   */
+  get canSkip(): boolean {
+    return (this.content.sections[this.section]?.level ?? '').trim().toLowerCase() !== 'basic'
+  }
+
+  /** Entdecken und Vorhersagen überspringen, Abfragen starten eine Stufe höher. In Basic ohne Wirkung. */
   skipExplore() {
+    if (!this.canSkip) return
     this.boost = true
     this.steps = this.steps.filter((s, off) => off <= this.i || !isExploreOrPredict(s))
     this.next()

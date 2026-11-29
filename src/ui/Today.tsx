@@ -1,28 +1,90 @@
 // Tab „Heute“: nur, was heute zu tun ist, als verzweigter Git-Graph (TodayView.swift)
 import type { ComponentChildren, JSX } from 'preact'
 import { Fmt } from '../kernel/content'
-import type { TodayBranch, TodayTask } from '../kernel/engine'
+import { Engine, type TodayBranch, type TodayTask } from '../kernel/engine'
 import { pathTint } from '../kernel/palette'
 import { alpha, useE, useK, useTint } from './ctx'
-import { Label2, MonoLink } from './bits'
+import { Btn, Eyebrow, Hairline, Label2, MonoLink, Note, Panel, Week } from './bits'
 import { TabPage } from './Page'
 
 export function TodayView() {
   const E = useE()
   return (
-    <TabPage>
-      <div class="stack10">
-        <Label2 text="heute · git log --graph" />
-        <GitGraph />
-      </div>
-      <Running />
-      <div class="row">
-        <span class="mono grow" style={{ fontSize: '11.5px' }}>
-          <span class="faint">demo · simulierter </span><span class="muted" style={{ fontWeight: 500 }}>tag {E.day + 1}</span>
-        </span>
-        <MonoLink text="tag vorspulen →" onClick={() => E.advanceDay()} />
+    <TabPage class="today">
+      <div class="split">
+        <div class="split-main">
+          <div class="stack10">
+            <Label2 text="heute · git log --graph" />
+            <GitGraph />
+          </div>
+          <Running />
+          <div class="row">
+            <span class="mono grow" style={{ fontSize: '11.5px' }}>
+              <span class="faint">demo · simulierter </span><span class="muted" style={{ fontWeight: 500 }}>tag {E.day + 1}</span>
+            </span>
+            <MonoLink text="tag vorspulen →" onClick={() => E.advanceDay()} />
+          </div>
+        </div>
+        <aside class="split-side desk" aria-label="Tagesstand">
+          <DayGoal />
+          <Upcoming />
+        </aside>
       </div>
     </TabPage>
+  )
+}
+
+/** Seitenspalte am Desktop: Tagesziel und Streak */
+function DayGoal() {
+  const E = useE()
+  const x = E.xpToday, goal = Engine.goal, st = E.shownStreak
+  return (
+    <Panel>
+      <Eyebrow text="tagesziel" />
+      <div class="row base" style={{ gap: '6px' }}>
+        <span class="mono tnum" style={{ fontSize: '26px', fontWeight: 500 }}>{Math.min(x, goal)}</span>
+        <span class="mono muted" style={{ fontSize: '13px' }}>/ {goal} xp{x >= goal ? ' · geschafft ✓' : ''}</span>
+      </div>
+      <div class="goalbar wide" role="img" aria-label={`Tagesziel: ${x} von ${goal} XP`}><i style={{ width: `${Math.min(1, x / goal) * 100}%` }} /></div>
+      <Week />
+      <div class="mono muted" style={{ fontSize: '12px' }}>
+        streak <b style={{ color: st > 0 ? 'var(--warn)' : 'var(--ink)' }}>{st} {st === 1 ? 'tag' : 'tage'}</b>
+        {E.state.lastStreakDay === E.day ? ' · heute gezählt' : E.dueAtoms().length > 0 ? ` · noch ${E.dueAtoms().length} fällig` : ''}
+      </div>
+    </Panel>
+  )
+}
+
+/** Seitenspalte am Desktop: die nächsten Wiederholungen */
+function Upcoming() {
+  const E = useE()
+  const ids = Object.keys(E.mem).filter((id) => E.C.atoms[id] !== undefined)
+    .sort((a, b) => E.dueIn(a) - E.dueIn(b) || (E.R(a) ?? 0) - (E.R(b) ?? 0)).slice(0, 6)
+  const due = E.dueAtoms().length
+  return (
+    <div class="stack10">
+      <Label2 text="nächste wiederholungen" />
+      {ids.length === 0 ? <Note text="Noch nichts in der Wiederholung. Starte einen Abschnitt im Tab Kurse." /> : (
+        <div class="col">
+          {ids.map((id) => {
+            const dn = E.dueIn(id), a = E.C.atom(id)
+            return (
+              <div key={id}>
+                <div class="row base" style={{ gap: '10px', padding: '9px 0' }}>
+                  <span class="grow col" style={{ gap: '1px', minWidth: 0 }}>
+                    <span class="trunc" style={{ fontSize: '14px', fontWeight: 500 }}>{a.title}</span>
+                    <span class="mono faint trunc" style={{ fontSize: '11.5px' }}>{E.C.section(a.topic).name.toLowerCase()}</span>
+                  </span>
+                  <span class="mono nowrap" style={{ fontSize: '12px', color: dn <= 0 ? 'var(--bad)' : 'var(--muted)' }}>{dn <= 0 ? 'fällig' : `in ${Fmt.days(dn)}`}</span>
+                </div>
+                <Hairline />
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {due > 0 && <div><Btn small full={false} onClick={() => E.startSession('review')}>{due} {due === 1 ? 'Wiederholung' : 'Wiederholungen'} starten →</Btn></div>}
+    </div>
   )
 }
 

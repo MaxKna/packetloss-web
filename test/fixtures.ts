@@ -30,7 +30,7 @@ export interface SrcSpec {
   sample?: boolean
   minApp?: string
   paths?: { id: string; sections: string[]; color?: string }[]
-  sections: { id: string; lessons?: number; prereq?: string[] }[]
+  sections: { id: string; lessons?: number; prereq?: string[]; level?: string }[]
   /** Abschnitt → Atome; Lektion i fragt atoms[i] ab */
   atoms?: Record<string, string[]>
   addons?: { id: string; path: string; sections: { id: string; after?: string }[] }[]
@@ -49,7 +49,7 @@ export function source(spec: SrcSpec): Record<string, unknown> {
     ...(spec.minApp ? { minApp: spec.minApp } : {}),
     ...(spec.paths ? { paths: spec.paths.map((p) => ({ id: p.id, name: `Pfad ${p.id}`, short: p.id, color: p.color ?? 'algo', art: 'tree', desc: 'd', sections: p.sections })) } : {}),
     sections: spec.sections.map((s) => ({
-      id: s.id, name: `Abschnitt ${s.id}`, sub: 'sub', level: 'Basic', prereq: s.prereq ?? [], art: 'row', desc: 'd',
+      id: s.id, name: `Abschnitt ${s.id}`, sub: 'sub', level: s.level ?? 'Basic', prereq: s.prereq ?? [], art: 'row', desc: 'd',
       lessons: Array.from({ length: s.lessons ?? 2 }, (_, i) => ({ t: `Lektion ${i + 1}`, k: 'entdecken', min: 5 })),
     })),
     packs,

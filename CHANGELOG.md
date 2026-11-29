@@ -6,6 +6,22 @@ Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den In
 
 ## [Unveröffentlicht]
 
+## [0.4.1] – 2026-11-29
+
+Web-Patch: Desktop-Layout. Inhalte und Regeln unverändert, `minApp` 0.4.0 wird weiter erfüllt.
+
+### Geändert
+- Ab 900 px Breite feste Seitenleiste links (Wortmarke, Tabs mit Symbolen, Streak, Tagesziel, Debug) statt Tabbar unten. Darunter bleibt die Handy-Ansicht wie bisher.
+- Inhalt bis ca. 1180 px breit und mehrspaltig: Heute mit Seitenspalte (Tagesziel, Woche, nächste Wiederholungen), Kurse mit Lernpfad-Kacheln im Raster (2–3 Spalten) und Details neben der Abschnitts- bzw. Lektionsliste, Gedächtnis mit Aktivität und Vergessenskurve nebeneinander, Einstellungen zweispaltig.
+- Session als zentrierte Lernfläche (ca. 780 px); der Netzplan wird größer und zeigt das Info-Panel daneben.
+- Hover-Zustände und Zeiger für alles Klickbare, sichtbare Fokusrahmen.
+- „Entdecken überspringen“ gibt es nur noch ab Fortgeschritten. In Basic-Abschnitten bieten weder die richtig beantwortete Einstufungsfrage noch das Angebot aus der Kurs-Einstufung „Überspringen“ bzw. „Zu den Abfragen“ an; es gibt nur „Weiter“, und alle Schritte laufen.
+
+### Hinzugefügt
+- Tastatur in der Session: 1–9 wählt eine Antwort (Ziffern an den Optionen), Enter prüft bzw. geht weiter, Esc verlässt die Session.
+- Rückfrage beim Verlassen einer laufenden Session (Esc, Schließen, Browser-Zurück); am Ende ohne Rückfrage.
+- Browser-Verlauf: Tab, Lernpfad, Abschnitt und Session stehen im Hash (`#/kurse/pfad/<id>/abschnitt/<id>`), Zurück und Vor navigieren innerhalb der App, Links lassen sich direkt öffnen.
+
 ## [0.4.0] – 2026-11-29
 
 Erste Webversion, Port der iOS-App 0.4.0.
