@@ -1,0 +1,10 @@
+node_modules/
+dist/
+build/
+.DS_Store
+*.log
+
+# Private Inhalte: nur das Beispielpaket gehört ins Repo
+/content-sources/
+/public/content/*
+!/public/content/sample/
