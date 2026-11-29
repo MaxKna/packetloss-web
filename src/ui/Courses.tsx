@@ -200,10 +200,10 @@ function SectionDetail({ sid }: { sid: string }) {
         </div>
         <div class="split-main">
           <div class="stack10">
-            <Label2 text="lektionen · eine pro tag" />
+            <Label2 text="lektionen · in deinem tempo" />
             {Sec.allReal(s) ? <LessonRail sid={sid} color={c} openRow={openRow} setOpenRow={setOpenRow} />
               : <Note text={`${s.lessons.length} Lektionen werden gerade erstellt.`} />}
-            {sid === 'bigo' && <Note text="Im Prototyp ist nur Lektion 01 spielbar. Später wird jede Lektion frühestens am Tag nach der vorherigen frei." />}
+            {sid === 'bigo' && <Note text="Im Prototyp ist nur Lektion 01 spielbar." />}
           </div>
         </div>
       </div>
@@ -246,13 +246,16 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
             ? `Nächste Lektion: ${Fmt.pad(next + 1)} · ${s.lessons[next]?.t ?? ''}` + (playable ? '' : '. Noch nicht spielbar.')
             : 'Alle Lektionen erledigt. Die Konzepte sind in der Wiederholung.'}
         </p>
-        {next !== undefined && playable && E.lockedToday(sid, next)
-          ? <div class="mono muted" style={{ fontSize: '12px' }}>ab morgen frei · eine lektion pro tag</div>
-          : next !== undefined && playable
-            ? <div><Btn s={{ tint: c }} small full={false} onClick={() => E.startSession('lesson', { topic: sid, lesson: next })}>Lektion {Fmt.pad(next + 1)} starten →</Btn></div>
-            : f !== undefined
-              ? <div><Btn s="outline" small full={false} onClick={() => E.startSession('lesson', { topic: sid, lesson: f })}>Lektion {Fmt.pad(f + 1)} nochmal üben →</Btn></div>
-              : null}
+        {next !== undefined && playable
+          ? (
+            <>
+              <div><Btn s={{ tint: c }} small full={false} onClick={() => E.requestLesson(sid, next)}>Lektion {Fmt.pad(next + 1)} starten →</Btn></div>
+              {E.budgetHint(sid, next) && <div class="mono muted" style={{ fontSize: '12px' }}>tagesbudget erreicht · neu heute {E.newToday}/{E.prefs.budget}</div>}
+            </>
+          )
+          : f !== undefined
+            ? <div><Btn s="outline" small full={false} onClick={() => E.requestLesson(sid, f)}>Lektion {Fmt.pad(f + 1)} nochmal üben →</Btn></div>
+            : null}
         {hasPlacement && (E.state.place
           ? (
             <div class="row wrap mono muted" style={{ gap: '4px', fontSize: '12px' }}>
@@ -280,7 +283,7 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
           </div>
         )}
         <div class="stack6">
-          <Btn s={pl ? 'outline' : { tint: c }} onClick={() => E.startSection('lesson', sid)}>Von vorn beginnen</Btn>
+          <Btn s={pl ? 'outline' : { tint: c }} onClick={() => E.requestLesson(sid)}>Von vorn beginnen</Btn>
           <Note text={`Startet direkt mit Lektion ${Fmt.pad(f + 1)}. Ohne Vorwissen der beste Weg.`} />
         </div>
       </>
@@ -330,15 +333,14 @@ function LessonDetail({ sid, i, ns, L, color }: { sid: string; i: number; ns: No
   const E = useE()
   const status = (t: string) => <div class="mono muted" style={{ fontSize: '12px' }}>{t}</div>
   let body
-  if (E.lockedToday(sid, i) && ns === 'current') {
-    body = status('status: ab morgen frei · eine lektion pro tag')
-  } else if (Sec.isPlayable(E.C.section(sid), i) && ns !== 'locked') {
+  if (Sec.isPlayable(E.C.section(sid), i) && ns !== 'locked') {
     const known = E.placeResult(sid, i) === 'known', learned = E.lessonLearned(sid, i)
     body = (
       <>
-        {status(known ? 'status: laut einstufung bekannt' : learned ? 'status: erledigt' : 'status: bereit')}
+        {status(known ? 'status: laut einstufung bekannt' : learned ? 'status: erledigt'
+          : E.budgetHint(sid, i) ? 'status: bereit · tagesbudget erreicht' : 'status: bereit')}
         <div class="row wrap" style={{ gap: '14px' }}>
-          <Btn s={{ tint: color }} small full={false} onClick={() => E.startSection('lesson', sid, i)}>
+          <Btn s={{ tint: color }} small full={false} onClick={() => E.requestLesson(sid, i)}>
             {(known ? 'Trotzdem ansehen' : learned ? 'Nochmal üben' : 'Starten') + ' →'}
           </Btn>
           {E.C.placement[sid] !== undefined && E.state.place === undefined && !learned &&

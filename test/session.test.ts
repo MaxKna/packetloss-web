@@ -118,10 +118,13 @@ describe('Lektion', () => {
     expect(E.events).toHaveLength(0)
   })
 
-  it('gesperrte Lektion startet nicht', async () => {
+  it('keine Tagessperre: die nächste Lektion startet am selben Tag, nur Lektionen ohne Inhalt nicht', async () => {
     const { E } = engine(await compose([source(basic())]))
     E.completeLesson('a', 0)
     E.startSession('lesson', { topic: 'a', lesson: 1 })
+    expect(E.session).not.toBeNull()
+    E.endSession()
+    E.startSession('lesson', { topic: 'a', lesson: 5 })
     expect(E.session).toBeNull()
   })
 })

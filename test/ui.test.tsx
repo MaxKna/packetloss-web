@@ -290,4 +290,37 @@ describe('Oberfläche', () => {
     expect(E.session).toBeNull()
     expect(location.hash).toBe('#/heute')
   })
+
+  it('Tagesbudget: Hinweis-Dialog statt Sperre, Einstellungen → Lernen', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    const el = mount(E)
+    const sid = C.sectionOrder.find((s) => Sec.firstPlayable(C.section(s)) !== undefined && E.lessonAtoms(s, Sec.firstPlayable(C.section(s))!).length > 0)!
+    const li = Sec.firstPlayable(C.section(sid))!
+    const own = new Set(E.lessonAtoms(sid, li))
+    const others = C.atomOrder.filter((a) => !own.has(a)).slice(0, 12)
+    expect(others.length).toBeGreaterThan(0)
+    // Das Beispielpaket hat wenige Atome: Budget direkt auf die schon gelernten setzen, dann überschreitet jede neue Lektion es
+    act(() => { E.prefs = { budget: others.length, demo: false }; for (const a of others) E.grade(a, true, false, 0, false) })
+    act(() => E.requestLesson(sid, li))
+    expect(E.session).toBeNull()
+    const dlg = document.querySelector('[role=alertdialog]')
+    expect(dlg?.textContent).toContain('Für heute hast du genug Neues')
+    expect(dlg?.textContent).toContain(`schon ${others.length} neue Konzepte`)
+    expect(byText('.dialog .btn', 'Wiederholen')).toBeUndefined() // nichts fällig
+    click(byText('.dialog .btn', 'Später'))
+    expect(document.querySelector('[role=alertdialog]')).toBeNull()
+    act(() => E.requestLesson(sid, li))
+    click(byText('.dialog .btn', 'Trotzdem weiter'))
+    expect(E.session).not.toBeNull()
+    act(() => E.endSession())
+    click(byText('.tabbar button', 'Einstellungen'))
+    expect(el.textContent).toContain('Neue Konzepte pro Tag')
+    click(byText('.pill', '20'))
+    expect(E.prefs.budget).toBe(20)
+    click(document.querySelector('[aria-label="Demo-Modus"]'))
+    expect(E.prefs.demo).toBe(true)
+    click(byText('.tabbar button', 'Heute'))
+    expect(el.textContent).toContain(`neu heute ${E.newToday} · demo`)
+  })
 })

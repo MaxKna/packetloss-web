@@ -6,6 +6,19 @@ Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den In
 
 ## [Unveröffentlicht]
 
+## [0.4.2] – 2026-11-29
+
+Web-Patch: Tagesbudget statt Tagessperre. `minApp` 0.4.0 wird weiter erfüllt.
+
+### Geändert
+- „Eine Lektion pro Abschnitt und Tag“ entfällt. Lektionen sind nicht mehr bis morgen gesperrt; zu bleiben nur Lektionen ohne Inhalt.
+- Stattdessen ein Tagesbudget für neue Atome (Standard 12, wählbar 6, 12, 20, 30 unter Einstellungen → Lernen, pro Browser gespeichert). Neu heute zählt Atome, deren erstes `grade`-Ereignis auf heute fällt; Einstufung (`known`) zählt nicht.
+- Überschreitet eine ungelernte Lektion das Budget, erscheint der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ (wenn fällig) und „Später“. Gelernte Lektionen üben ohne Hinweis.
+- Heute: die nächste Lektion ist immer antippbar, über dem Budget mit der Notiz „tagesbudget erreicht“ statt „ab morgen frei“. Anzeige „neu heute n/budget“ (Handy in der Fußzeile, Desktop in der Seitenspalte).
+
+### Hinzugefügt
+- Demo-Modus (Einstellungen → Lernen): unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen. Kein Hinweis, keine Notiz; sonst unverändert.
+
 ## [0.4.1] – 2026-11-29
 
 Web-Patch: Desktop-Layout. Inhalte und Regeln unverändert, `minApp` 0.4.0 wird weiter erfüllt.

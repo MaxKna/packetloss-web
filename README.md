@@ -42,7 +42,8 @@ Wie in der iOS-App:
 - Neue Atome: richtig S = 2, nach „Entdecken überspringen“ S = 5 (Überspringen gibt es nur ab Fortgeschritten, nicht in Basic-Abschnitten), falsch S = 1.
 - Einstufung „bekannt“: S = 7, das entspricht Stufe 3.
 - Bewertet wird nur der erste Versuch. Falsche Antworten kommen in derselben Session in einer anderen Variante wieder.
-- Eine neue Lektion pro Abschnitt und Tag; gelernte Lektionen lassen sich jederzeit üben.
+- Keine Tagessperre für Lektionen, stattdessen ein **Tagesbudget für neue Atome** (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen, pro Gerät in `packetloss.prefs`). „Neu heute“ zählt verschiedene Atome, deren erstes `grade`-Ereignis auf heute fällt; `known` und `seed` zählen nicht. Würde eine ungelernte Lektion das Budget überschreiten (und heute ist schon etwas Neues gelernt), erscheint der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ (wenn fällig) und „Später“. Gelernte Lektionen lassen sich jederzeit ohne Hinweis üben.
+- **Demo-Modus** (Einstellungen → Lernen, pro Gerät): kein Budget, nie ein Hinweis. Scheduler, Bewertung und Streak bleiben gleich.
 - Der Streak zählt, sobald keine Wiederholung mehr fällig ist.
 
 ### Lernstand
@@ -50,6 +51,7 @@ Wie in der iOS-App:
 - `packetloss.events`: Event-Log (`grade`, `known`, `lesson`), wird nur angehängt. Der Lernstand pro Atom wird beim Start daraus berechnet.
 - `packetloss.state`: Einstellungen und Tageszähler (XP, Streak, Sprachen, Startseite, laufende Abschnitte).
 - `packetloss.addons`: eingeschaltete Add-ons dieses Browsers.
+- `packetloss.prefs`: Tagesbudget und Demo-Modus dieses Browsers (nicht in der Sicherung).
 - Einstellungen → Sicherung: Export als `packetloss-sicherung-<datum>.json`, Import ersetzt den Lernstand.
 - Einstellungen → Debug (und das Käfer-Menü oben rechts): „Tag vorspulen“ und „Zurücksetzen“.
 

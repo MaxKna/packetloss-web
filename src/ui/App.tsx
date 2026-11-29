@@ -10,6 +10,7 @@ import { CoursesView } from './Courses'
 import { MemoryView } from './Memory'
 import { SettingsView } from './Settings'
 import { SessionView } from './Session'
+import { BudgetHintView } from './Hint'
 
 export function App({ engine }: { engine: Engine }) {
   const [, setTick] = useState(0)
@@ -38,7 +39,7 @@ export function App({ engine }: { engine: Engine }) {
   return (
     <EngineCtx.Provider value={engine}>
       <DarkCtx.Provider value={dark}>
-        <div class="app" aria-hidden={E.session ? 'true' : undefined}>
+        <div class="app" aria-hidden={E.session || E.hint ? 'true' : undefined}>
           {/* Handy: Tabbar unten. Ab 900 px: feste Seitenleiste mit Wortmarke und Tagesstand. */}
           <nav class="tabbar" aria-label="Bereiche">
             <div class="side-head desk"><span class="row" aria-label="Packet Loss" role="img"><Wordmark size={17} /><span class="cursor" /></span></div>
@@ -66,6 +67,7 @@ export function App({ engine }: { engine: Engine }) {
           </div>
         </div>
         {E.session && <SessionView key={sessionKey(E)} />}
+        {E.hint && !E.session && <BudgetHintView />}
       </DarkCtx.Provider>
     </EngineCtx.Provider>
   )

@@ -91,6 +91,7 @@ export function startRouter(E: Engine): () => void {
     }
     E.tab = r.tab
     E.coursesPath = r.path
+    E.hint = null
     if (r.session && !E.session) {
       // Vorwärts in eine beendete Session: wieder einen Schritt zurück, sonst stünde der Stand doppelt im Verlauf
       popping = true

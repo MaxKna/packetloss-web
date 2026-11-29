@@ -4,7 +4,8 @@
 import { Content, Sec, type LearningPath } from './content'
 import { brandTint, pathTint, type Tint } from './palette'
 import {
-  KEYS, daysBetween, freshState, load, makeBackup, newEvent, type AppState, type Backup, type KV, type ReviewEvent,
+  KEYS, daysBetween, freshState, load, loadPrefs, makeBackup, newEvent, type AppState, type Backup, type DevicePrefs, type KV,
+  type ReviewEvent,
 } from './store'
 import { SessionModel, type SessionKind } from './session'
 
@@ -31,6 +32,9 @@ export interface TodayTask {
 
 export interface TodayBranch { path: LearningPath; tasks: TodayTask[]; open: number; done: boolean }
 
+/** Hinweis „Für heute hast du genug Neues“ vor einer neuen Lektion */
+export interface BudgetHint { sec: string; i: number; n: number; due: number }
+
 export type StreakResult = 'pending' | 'already' | 'counted'
 
 const task = (t: Partial<TodayTask> & Pick<TodayTask, 'kind'>): TodayTask => ({ done: false, locked: false, ...t })
@@ -43,6 +47,8 @@ export class Engine {
   events: ReviewEvent[] = []
   mem: Record<string, MemState> = {}
   enabledAddons: Set<string>
+  /** Pro Gerät: Tagesbudget für neue Atome und Demo-Modus */
+  prefs: DevicePrefs
   /** „Jetzt“ – wird beim Aktivieren der Seite aktualisiert */
   now: Date
 
@@ -50,6 +56,8 @@ export class Engine {
   tab: Tab = 'today'
   coursesPath: Route[] = []
   session: SessionModel | null = null
+  /** Offener Budget-Hinweis vor einer Lektion */
+  hint: BudgetHint | null = null
 
   private listeners = new Set<() => void>()
   private pathsCache: { key: string; value: LearningPath[] } | null = null
@@ -59,6 +67,7 @@ export class Engine {
     this.now = clock()
     this.state = freshState(this.now)
     this.enabledAddons = new Set()
+    this.prefs = loadPrefs(kv)
     this.reload()
   }
 
@@ -80,6 +89,7 @@ export class Engine {
     else { this.state = freshState(this.now); this.saveState() }
     this.events = s.events
     this.enabledAddons = new Set(s.addons)
+    this.prefs = loadPrefs(this.kv)
     this.pathsCache = null
     this.replay()
   }
@@ -178,6 +188,7 @@ export class Engine {
 
   reset() {
     this.session = null
+    this.hint = null
     this.kv.removeItem(KEYS.events)
     this.kv.removeItem(KEYS.state)
     this.coursesPath = []
@@ -301,15 +312,54 @@ export class Engine {
   placeResult(sid: string, i: number): string | undefined {
     return this.C.placement[sid] !== undefined ? this.state.place?.[i] : undefined
   }
-  /** „Eine Lektion pro Tag“: Im Abschnitt wurde heute schon eine Lektion zum ersten Mal abgeschlossen,
-   *  und diese ist noch offen. Üben bereits gelernter Lektionen bleibt jederzeit möglich. */
-  lockedToday(sid: string, i: number): boolean {
-    if (this.lessonLearned(sid, i) || this.placeResult(sid, i) === 'known') return false
-    const firstDay = new Map<number, number>()
+  // MARK: Tagesbudget für neue Atome (statt „eine Lektion pro Tag“)
+
+  setBudget(n: number) { this.prefs = { ...this.prefs, budget: n }; this.savePrefs() }
+  setDemo(on: boolean) { this.prefs = { ...this.prefs, demo: on }; this.savePrefs() }
+  private savePrefs() { this.kv.setItem(KEYS.prefs, JSON.stringify(this.prefs)); this.emit() }
+
+  /** Neu heute: verschiedene Atome, deren erstes `grade`-Ereignis auf heute fällt. `known` und `seed` zählen nicht. */
+  get newToday(): number {
+    const first = new Map<string, number>()
     for (const e of this.events) {
-      if (e.kind === 'lesson' && e.section === sid) firstDay.set(e.lesson, Math.min(firstDay.get(e.lesson) ?? Infinity, e.day))
+      if (e.kind === 'grade' && this.C.atoms[e.atomId]) first.set(e.atomId, Math.min(first.get(e.atomId) ?? Infinity, e.day))
     }
-    return [...firstDay.values()].includes(this.day)
+    let n = 0
+    for (const d of first.values()) if (d === this.day) n++
+    return n
+  }
+  /** Atome der Abfragen einer Lektion, die noch keinen Lernstand haben */
+  newAtomsOf(sid: string, i: number): string[] {
+    return [...new Set(this.lessonAtoms(sid, i))].filter((a) => this.mem[a] === undefined)
+  }
+  /** Hinweis statt Sperre: nur für ungelernte Lektionen, nie im Demo-Modus, nie vor dem ersten neuen Atom des Tages. */
+  budgetHint(sid: string, i: number): BudgetHint | null {
+    if (this.prefs.demo || this.lessonLearned(sid, i)) return null
+    const n = this.newToday
+    if (n === 0 || n + this.newAtomsOf(sid, i).length <= this.prefs.budget) return null
+    return { sec: sid, i, n, due: this.dueAtoms().length }
+  }
+  /** Lektion über die Oberfläche starten: bei überschrittenem Budget erst den Hinweis zeigen. */
+  requestLesson(sid: string, lesson?: number) {
+    const i = lesson ?? this.lessonIndexFor(sid)
+    const h = i === undefined ? null : this.budgetHint(sid, i)
+    if (h) { this.hint = h; this.emit(); return }
+    this.startSection('lesson', sid, lesson)
+  }
+  /** Hinweis: „Trotzdem weiter“, „Wiederholen“ oder „Später“ */
+  resolveHint(choice: 'go' | 'review' | 'later') {
+    const h = this.hint
+    this.hint = null
+    if (h && choice === 'go') this.startSection('lesson', h.sec, h.i)
+    else if (h && choice === 'review' && h.due > 0) this.startSession('review')
+    else this.emit()
+  }
+  /** Welche Lektion startSession ohne Angabe nehmen würde */
+  private lessonIndexFor(sid: string): number | undefined {
+    const s = this.C.sections[sid]
+    if (!s) return undefined
+    const next = this.nextLesson(sid)
+    return next !== undefined && Sec.isPlayable(s, next) ? next : Sec.firstPlayable(s)
   }
   /** Nächste offene Lektion eines Abschnitts. */
   nextLesson(sid: string): number | undefined {
@@ -376,13 +426,14 @@ export class Engine {
         }
       }
       for (const a of due) if (C.pathOfAtom(a) === P.id) open.push(task({ kind: 'review', atom: a }))
-      // nächste Lektion aktiver Abschnitte, frühestens am Tag nach der vorherigen
+      // nächste Lektion aktiver Abschnitte, immer startbar; über dem Tagesbudget mit Notiz (der Start zeigt den Hinweis)
       for (const sid of P.sections) {
         if (this.state.courses[sid] !== 'active' || C.pathsOf(sid)[0]?.id !== P.id) continue
         const i = this.nextLesson(sid)
         if (i === undefined) continue
-        if (this.lockedToday(sid, i)) locked.push(task({ kind: 'lesson', sec: sid, i, locked: true, note: 'ab morgen frei' }))
-        else if (Sec.isPlayable(C.section(sid), i)) open.push(task({ kind: 'lesson', sec: sid, i }))
+        if (Sec.isPlayable(C.section(sid), i)) {
+          open.push(task({ kind: 'lesson', sec: sid, i, ...(this.budgetHint(sid, i) ? { note: 'tagesbudget erreicht' } : {}) }))
+        }
         else locked.push(task({ kind: 'lesson', sec: sid, i, locked: true, note: 'im prototyp noch nicht gebaut' }))
       }
       if (done.length || open.length) {
@@ -413,8 +464,9 @@ export class Engine {
       const next = this.nextLesson(sid)
       const nextPlayable = next !== undefined && s && Sec.isPlayable(s, next) ? next : undefined
       lessonIndex = o.lesson ?? nextPlayable ?? (s ? Sec.firstPlayable(s) : undefined) ?? 0
-      if (!s || !Sec.isPlayable(s, lessonIndex) || this.lockedToday(sid, lessonIndex)) { this.emit(); return }
+      if (!s || !Sec.isPlayable(s, lessonIndex)) { this.emit(); return }
     }
+    this.hint = null
     this.session = new SessionModel(this, kind, kind === 'lesson' ? (o.topic ?? 'bigo') : o.topic, o.pathId, lessonIndex)
     this.emit()
   }

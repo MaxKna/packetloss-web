@@ -21,6 +21,7 @@ export function TodayView() {
           <div class="row">
             <span class="mono grow" style={{ fontSize: '11.5px' }}>
               <span class="faint">demo · simulierter </span><span class="muted" style={{ fontWeight: 500 }}>tag {E.day + 1}</span>
+              <span class="mob"><span class="faint"> · </span><span class="muted">{newTodayText(E)}</span></span>
             </span>
             <MonoLink text="tag vorspulen →" onClick={() => E.advanceDay()} />
           </div>
@@ -34,7 +35,12 @@ export function TodayView() {
   )
 }
 
-/** Seitenspalte am Desktop: Tagesziel und Streak */
+/** „Neu heute 3/12“, im Demo-Modus ohne Grenze */
+export function newTodayText(E: Engine): string {
+  return E.prefs.demo ? `neu heute ${E.newToday} · demo` : `neu heute ${E.newToday}/${E.prefs.budget}`
+}
+
+/** Seitenspalte am Desktop: Tagesziel, Streak und Tagesbudget */
 function DayGoal() {
   const E = useE()
   const x = E.xpToday, goal = Engine.goal, st = E.shownStreak
@@ -51,6 +57,7 @@ function DayGoal() {
         streak <b style={{ color: st > 0 ? 'var(--warn)' : 'var(--ink)' }}>{st} {st === 1 ? 'tag' : 'tage'}</b>
         {E.state.lastStreakDay === E.day ? ' · heute gezählt' : E.dueAtoms().length > 0 ? ` · noch ${E.dueAtoms().length} fällig` : ''}
       </div>
+      <div class="mono muted" style={{ fontSize: '12px' }}>{newTodayText(E)}</div>
     </Panel>
   )
 }
@@ -179,7 +186,7 @@ function GitGraph() {
     }
     const s = C.section(t.sec ?? ''), L = s.lessons[t.i ?? 0] ?? { t: undefined, k: '', min: 0 }
     return [`${Fmt.pad((t.i ?? 0) + 1)} · ${L.t ?? 'In Arbeit'}`,
-      t.locked ? `lektion · ${t.note ?? ''}` : `lektion · ${s.name.toLowerCase()} · ${L.min} min`]
+      t.locked ? `lektion · ${t.note ?? ''}` : `lektion · ${s.name.toLowerCase()} · ${t.note ?? `${L.min} min`}`]
   }
 
   const rowView = (r: Row, ri: number) => {
@@ -210,7 +217,7 @@ function GitGraph() {
         }
         return (
           <button type="button" style={{ width: '100%' }} onClick={() => {
-            if (t.kind === 'lesson') E.startSection('lesson', t.sec ?? 'bigo', t.i)
+            if (t.kind === 'lesson') E.requestLesson(t.sec ?? 'bigo', t.i)
             else E.startSession('review', { pathId: b.path.id })
           }}>
             {line(title, meta, <span style={{ color: c }}>{ri === firstOpen ? 'weiter →' : '→'}</span>)}

@@ -125,20 +125,14 @@ describe('Tage', () => {
 })
 
 describe('Lektionen', () => {
-  it('eine Lektion pro Tag: nach dem ersten Abschluss ist die nächste bis morgen gesperrt', async () => {
+  it('keine Sperre mehr: nach dem ersten Abschluss ist die nächste Lektion sofort startbar', async () => {
     const { E } = engine(await C0())
     expect(E.nextLesson('a')).toBe(0)
-    expect(E.lockedToday('a', 0)).toBe(false)
     E.completeLesson('a', 0)
     expect(E.lessonLearned('a', 0)).toBe(true)
     expect(E.nextLesson('a')).toBe(1)
-    expect(E.lockedToday('a', 1)).toBe(true)
-    // Üben einer gelernten Lektion bleibt möglich
-    expect(E.lockedToday('a', 0)).toBe(false)
-    // Nochmal üben am selben Tag zählt nicht als neuer erster Abschluss
-    E.advanceDay()
-    E.completeLesson('a', 0)
-    expect(E.lockedToday('a', 1)).toBe(false)
+    E.startSession('lesson', { topic: 'a', lesson: 1 })
+    expect(E.session).not.toBeNull()
   })
 
   it('Lektion gilt als gelernt, wenn alle ihre Atome im Gedächtnis sind', async () => {
@@ -229,12 +223,113 @@ describe('Heute', () => {
     expect(algo.tasks.find((t) => t.sec === 'b')).toMatchObject({ locked: false })
   })
 
-  it('gesperrte Lektion „ab morgen frei“', async () => {
-    const { E } = engine(await C0())
+  it('keine Notiz „ab morgen frei“ mehr; über dem Budget „tagesbudget erreicht“, weiter antippbar', async () => {
+    const { E } = engine(await compose([source(many())]))
     E.state.courses.a = 'active'
     E.completeLesson('a', 0)
-    const t = E.todayPlan()[0]!.tasks
-    expect(t.map((x) => [x.done, x.locked, x.note])).toEqual([[true, false, undefined], [false, true, 'ab morgen frei']])
+    let t = E.todayPlan()[0]!.tasks
+    expect(t.map((x) => [x.done, x.locked, x.note])).toEqual([[true, false, undefined], [false, false, undefined]])
+    E.setBudget(6)
+    for (let k = 1; k <= 6; k++) E.grade(`a${k}`, true, false, 0, false)
+    t = E.todayPlan()[0]!.tasks
+    const next = t.find((x) => !x.done)!
+    expect(next).toMatchObject({ kind: 'lesson', sec: 'a', locked: false, note: 'tagesbudget erreicht' })
+    expect(E.todayPlan()[0]!.open).toBe(1)
+  })
+})
+
+/** Abschnitt a mit 10 Lektionen zu je einem Atom a0 … a9 */
+const many = () => ({
+  id: 'core', paths: [{ id: 'algo', sections: ['a'] }], sections: [{ id: 'a', lessons: 10 }],
+  atoms: { a: Array.from({ length: 10 }, (_, k) => `a${k}`) },
+})
+
+describe('Tagesbudget für neue Atome', () => {
+  it('Standard 12, erste Lektion des Tages nie mit Hinweis', async () => {
+    const { E } = engine(await compose([source(many())]))
+    expect(E.prefs).toEqual({ budget: 12, demo: false })
+    E.setBudget(6)
+    expect(E.newToday).toBe(0)
+    expect(E.budgetHint('a', 0)).toBeNull()
+    E.requestLesson('a', 0)
+    expect(E.hint).toBeNull()
+    expect(E.session).not.toBeNull()
+  })
+
+  it('Hinweis, sobald neu heute + neue Atome der Lektion > Budget; Knöpfe', async () => {
+    const { E } = engine(await compose([source(many())]))
+    E.setBudget(6)
+    for (let k = 0; k < 5; k++) E.grade(`a${k}`, true, false, 0, false)
+    expect(E.newToday).toBe(5)
+    expect(E.newAtomsOf('a', 5)).toEqual(['a5'])
+    expect(E.budgetHint('a', 5)).toBeNull() // 5 + 1 = 6, nicht darüber
+    E.grade('a5', false, false, 0, false)
+    expect(E.newToday).toBe(6)
+    expect(E.budgetHint('a', 6)).toEqual({ sec: 'a', i: 6, n: 6, due: 0 })
+    E.requestLesson('a', 6)
+    expect(E.session).toBeNull()
+    expect(E.hint).toMatchObject({ n: 6 })
+    E.resolveHint('later')
+    expect(E.hint).toBeNull()
+    expect(E.session).toBeNull()
+    E.requestLesson('a', 6)
+    E.resolveHint('go')
+    expect(E.session).not.toBeNull()
+    expect(E.session!.lessonIndex).toBe(6)
+    E.endSession()
+    // fällige Wiederholung: „Wiederholen“ startet sie
+    const F = engine(await compose([source(many())])).E
+    F.setBudget(6)
+    F.grade('a0', false, false, 0, false)
+    F.advanceDay()
+    for (let k = 1; k <= 6; k++) F.grade(`a${k}`, true, false, 0, false)
+    expect(F.budgetHint('a', 7)).toEqual({ sec: 'a', i: 7, n: 6, due: 1 })
+    F.requestLesson('a', 7)
+    F.resolveHint('review')
+    expect(F.session?.kind).toBe('review')
+  })
+
+  it('Wiederholungen von gestern zählen nicht als neu, known auch nicht', async () => {
+    const { E } = engine(await compose([source(many())]))
+    for (let k = 0; k < 4; k++) E.grade(`a${k}`, true, false, 0, false)
+    E.advanceDay()
+    E.grade('a0', true, false, 1, true)
+    E.enterKnown('a4'); E.enterKnown('a5')
+    expect(E.newToday).toBe(0)
+    E.grade('a6', true, false, 0, false)
+    expect(E.newToday).toBe(1)
+  })
+
+  it('Üben gelernter Lektionen nie mit Hinweis', async () => {
+    const { E } = engine(await compose([source(many())]))
+    E.setBudget(6)
+    for (let k = 0; k < 8; k++) E.grade(`a${k}`, true, false, 0, false)
+    E.completeLesson('a', 0)
+    expect(E.budgetHint('a', 0)).toBeNull()
+    expect(E.budgetHint('a', 8)).not.toBeNull()
+  })
+
+  it('Demo-Modus: nie ein Hinweis, keine Notiz; Einstellungen pro Gerät gespeichert', async () => {
+    const C = await compose([source(many())])
+    const { E, kv } = engine(C)
+    E.state.courses.a = 'active'
+    E.setBudget(6)
+    for (let k = 0; k < 8; k++) E.grade(`a${k}`, true, false, 0, false)
+    expect(E.budgetHint('a', 8)).not.toBeNull()
+    E.setDemo(true)
+    expect(E.budgetHint('a', 8)).toBeNull()
+    expect(E.todayPlan()[0]!.tasks.find((t) => !t.done && t.kind === 'lesson')?.note).toBeUndefined()
+    E.requestLesson('a', 8)
+    expect(E.session).not.toBeNull()
+    expect(JSON.parse(kv.getItem(KEYS.prefs)!)).toEqual({ budget: 6, demo: true })
+    expect(JSON.parse(kv.getItem(KEYS.state)!)).not.toHaveProperty('budget')
+    const E2 = new Engine(C, kv)
+    expect(E2.prefs).toEqual({ budget: 6, demo: true })
+    E2.setBudget(20)
+    expect(new Engine(C, kv).prefs.budget).toBe(20)
+    // ungültige Werte fallen auf den Standard zurück
+    kv.setItem(KEYS.prefs, JSON.stringify({ budget: 7, demo: 'ja' }))
+    expect(new Engine(C, kv).prefs).toEqual({ budget: 12, demo: false })
   })
 })
 

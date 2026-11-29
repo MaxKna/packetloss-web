@@ -163,7 +163,24 @@ export const KEYS = {
   events: 'packetloss.events',
   /** Pro Gerät eingeschaltete Add-ons (wie UserDefaults in iOS) */
   addons: 'packetloss.addons',
+  /** Pro Gerät: Tagesbudget für neue Atome und Demo-Modus */
+  prefs: 'packetloss.prefs',
 } as const
+
+/** Einstellungen pro Gerät, nicht im AppState */
+export interface DevicePrefs { budget: number; demo: boolean }
+export const budgetChoices = [6, 12, 20, 30] as const
+export const defaultPrefs = (): DevicePrefs => ({ budget: 12, demo: false })
+
+export function loadPrefs(kv: KV): DevicePrefs {
+  const v = readJSON(kv, KEYS.prefs) as Partial<DevicePrefs> | undefined
+  const d = defaultPrefs()
+  if (!v || typeof v !== 'object') return d
+  return {
+    budget: typeof v.budget === 'number' && (budgetChoices as readonly number[]).includes(v.budget) ? v.budget : d.budget,
+    demo: v.demo === true,
+  }
+}
 
 export class MemoryKV implements KV {
   private m = new Map<string, string>()

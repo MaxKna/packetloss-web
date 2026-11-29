@@ -3,7 +3,7 @@ import { useRef, useState } from 'preact/hooks'
 import { Engine } from '../kernel/engine'
 import { Fmt } from '../kernel/content'
 import { brandTint, pathTint } from '../kernel/palette'
-import { BackupError, parseBackup } from '../kernel/store'
+import { BackupError, budgetChoices, parseBackup } from '../kernel/store'
 import { appVersion } from '../kernel/version'
 import { useE, useTint } from './ctx'
 import { BrandMark, Btn, CodeBlock, Eyebrow, Inline, Label2, Note } from './bits'
@@ -21,6 +21,7 @@ export function SettingsView() {
         <h1 class="h1">Einstellungen</h1>
       </div>
       <div class="cols2">
+        <LearnSection />
         {E.C.langs.length > 0 && (
           <div class="stack10">
             <Label2 text="programmiersprachen" />
@@ -67,6 +68,37 @@ export function SettingsView() {
         </div>
       </div>
     </TabPage>
+  )
+}
+
+/** Lernen: Tagesbudget für neue Konzepte und Demo-Modus (pro Gerät) */
+function LearnSection() {
+  const E = useE()
+  const { budget, demo } = E.prefs
+  return (
+    <div class="stack10">
+      <Label2 text="lernen" />
+      <div class="stack8">
+        <span style={{ fontSize: '15px', fontWeight: 600 }}>Neue Konzepte pro Tag</span>
+        <div class="wrap" role="group" aria-label="Tagesbudget für neue Konzepte">
+          {budgetChoices.map((n) => (
+            <button key={n} type="button" class="pill" aria-pressed={budget === n} disabled={demo} onClick={() => E.setBudget(n)}>{n}</button>
+          ))}
+        </div>
+        <Note text={demo
+          ? 'Im Demo-Modus gibt es kein Tagesbudget.'
+          : `Neu heute: ${E.newToday} von ${budget}. Darüber fragt die App vor einer neuen Lektion nach, sperrt aber nichts. Wiederholungen zählen nicht.`} />
+      </div>
+      <label class="card row" style={{ gap: '12px', cursor: 'pointer' }}>
+        <div class="grow col" style={{ gap: '2px' }}>
+          <span style={{ fontSize: '15px', fontWeight: 600 }}>Demo-Modus</span>
+          <span class="ink2" style={{ fontSize: '13px' }}>Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.</span>
+        </div>
+        <button type="button" role="switch" class="toggle" aria-checked={demo} aria-label="Demo-Modus"
+          style={demo ? { background: 'var(--accent)' } : undefined} onClick={() => E.setDemo(!demo)} />
+      </label>
+      <Note text="Beide Einstellungen gelten nur für diesen Browser." />
+    </div>
   )
 }
 

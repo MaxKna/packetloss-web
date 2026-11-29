@@ -117,6 +117,15 @@ input[type=file] { display: none; }
 .topo-layout { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 /* Nur am Desktop */
 @media (max-width: 899.98px) { .desk { display: none !important; } }
+/* Nur am Handy */
+@media (min-width: 900px) { .mob { display: none !important; } }
+
+/* Hinweis-Dialog (Tagesbudget) */
+.scrim { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.38); display: flex; align-items: flex-end; justify-content: center; padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); animation: fadein .15s ease-out; }
+.dialog { width: 100%; max-width: 420px; display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.dialog .btns { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+@keyframes fadein { from { opacity: 0; } }
+@media (min-width: 600px) { .scrim { align-items: center; } }
 
 /* MARK: Bausteine */
 
@@ -239,6 +248,7 @@ code.inl { font-family: var(--mono); font-size: 13px; background: var(--codeBg);
 .card { padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
 .pill { font-family: var(--mono); font-size: 13px; padding: 7px 12px; border-radius: 8px; border: 1px solid var(--line2); background: var(--surface); color: var(--ink); }
 .pill[aria-pressed=true] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.pill:disabled { opacity: .5; cursor: default; }
 
 /* Menü */
 .menu-wrap { position: relative; }
