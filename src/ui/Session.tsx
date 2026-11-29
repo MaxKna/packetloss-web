@@ -8,6 +8,7 @@ import { useE, useTint } from './ctx'
 import { BrandMark, Btn, Callout, CodeBlock, FbText, Foot, H2, Hairline, Icon, Inline, Label2, Note, Tag2, Week } from './bits'
 import { DeviceGlyph } from './Devices'
 import { TopologyView } from './Topology'
+import { MatchView, SortView, SubnetView, TraceView } from './Steps'
 import { leaveSession } from './router'
 
 export function SessionView() {
@@ -26,7 +27,7 @@ export function SessionView() {
   }, [])
   const addon = S.kind === 'lesson' ? E.C.addonOf(S.section) : undefined
   const total = S.steps.length, n = Math.min(S.i + 1, total)
-  const wide = !S.atEnd && S.current?.t === 'topology'
+  const wide = !S.atEnd && (S.current?.t === 'topology' || S.current?.t === 'trace')
   return (
     <div class={wide ? 'session wide' : 'session'} role="dialog" aria-modal="true" aria-label="Session" ref={root}>
       <div class="top">
@@ -50,6 +51,7 @@ export function SessionView() {
 /**
  * Tastatur in der Session: 1–9 wählt eine Antwort, Enter löst den Hauptknopf unten aus (Prüfen, Weiter …),
  * Escape verlässt die Session mit Rückfrage. Steht der Fokus auf einem anderen Knopf, bleibt Enter dessen Klick.
+ * sort: ↑/↓ verschiebt den gewählten Eintrag. subnet: ←/→ ändert das Präfix. trace: Enter ist „Nächster Schritt“.
  */
 export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | null) {
   const S = E.session
@@ -58,6 +60,12 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return
   if (e.key === 'Escape') { e.preventDefault(); leaveSession(E); return }
   const st = S.current
+  if (st?.t === 'sort' && S.sortSel !== null && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    e.preventDefault(); S.moveSort(S.sortSel, e.key === 'ArrowUp' ? -1 : 1); return
+  }
+  if (st?.t === 'subnet' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault(); S.setPrefix(st.p, S.prefix + (e.key === 'ArrowLeft' ? -1 : 1)); return
+  }
   if (/^[1-9]$/.test(e.key)) {
     if (!st || S.checked || !S.question(st)) return
     const idx = S.perm[Number(e.key) - 1]
@@ -66,7 +74,8 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
   }
   if (e.key === 'Enter') {
     const btn = t?.closest('button')
-    if (btn && !btn.matches('.opt, .token')) return
+    // Ein gerade gesperrter Knopf (gelöster Schritt) hält Enter nicht fest
+    if (btn && !btn.disabled && !btn.matches('.opt, .token')) return
     const foot = [...(root?.querySelectorAll<HTMLButtonElement>('.foot .btn') ?? [])].filter((b) => !b.disabled)
     const main = foot[foot.length - 1]
     if (main) { e.preventDefault(); main.click() }
@@ -79,6 +88,10 @@ function Content({ S, color }: { S: SessionModel; color: string }) {
   switch (st.t) {
     case 'cardSearch': case 'doubling': case 'name': return <ExploreView S={S} step={st.p} color={color} />
     case 'topology': return <TopologyView S={S} step={st.p} color={color} />
+    case 'sort': return <SortView S={S} step={st.p} color={color} />
+    case 'match': return <MatchView S={S} step={st.p} color={color} />
+    case 'subnet': return <SubnetView S={S} step={st.p} color={color} />
+    case 'trace': return <TraceView S={S} step={st.p} color={color} />
     case 'offer': return <Offer S={S} />
     default: return <QuestionBody S={S} st={st} color={color} />
   }
@@ -120,6 +133,18 @@ function FootView({ S }: { S: SessionModel }) {
           : st.t === 'topology' ? (st.p.ask && S.askStarted ? 'Erst das Gerät antippen' : 'Erst die Geräte erkunden')
             : 'Erst die Karte finden'
       return <Foot><Btn disabled={!S.exploreReady} onClick={() => S.next()}>{label}</Btn></Foot>
+    }
+    case 'sort': case 'match': case 'subnet': case 'trace': {
+      if (S.exploreReady) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>
+      const p = st.p
+      switch (st.t) {
+        case 'sort': return <Foot><Btn onClick={() => S.checkSort(p)}>Prüfen</Btn></Foot>
+        case 'match': return <Foot><Btn disabled={!S.matchComplete} onClick={() => S.checkMatch()}>{S.matchComplete ? 'Prüfen' : 'Erst alle zuordnen'}</Btn></Foot>
+        case 'subnet': return p.subnetAsk
+          ? <Foot><Btn onClick={() => S.checkSubnet(p)}>Prüfen</Btn></Foot>
+          : <Foot><Btn disabled onClick={() => S.next()}>Erst den Regler bewegen</Btn></Foot>
+        default: return <Foot><Btn disabled={S.hopNeedsAnswer} onClick={() => S.nextHop(p)}>{S.hopNeedsAnswer ? 'Erst das Gerät antippen' : 'Nächster Schritt'}</Btn></Foot>
+      }
     }
     case 'offer':
       if (!S.canSkip) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>

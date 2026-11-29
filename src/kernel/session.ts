@@ -3,6 +3,8 @@
 
 import { Q, type Content, type LessonStep, type Question } from './content'
 import type { Engine, StreakResult } from './engine'
+import { matchMarks, playable, shuffleAway, sortMarks, subnetRange } from './steps'
+import { parseIPv4, subnet } from './subnet'
 
 export type SessionKind = 'lesson' | 'review' | 'placement'
 
@@ -13,12 +15,16 @@ export type Step =
   | { t: 'doubling'; p: LessonStep }     // Verdopplungs-Test
   | { t: 'name'; p: LessonStep }         // Benennen
   | { t: 'topology'; p: LessonStep }     // Netzplan erkunden, optional Gerät antippen
+  | { t: 'sort'; p: LessonStep }         // in die richtige Reihenfolge bringen
+  | { t: 'match'; p: LessonStep }        // zuordnen
+  | { t: 'subnet'; p: LessonStep }       // Subnetz-Rechner, optional mit Frage
+  | { t: 'trace'; p: LessonStep }        // einem Paket durch den Netzplan folgen
   | { t: 'predict'; q: Question }        // Vorhersage, wird nicht geplant
   | { t: 'q'; atom: string; v: number; review: boolean; retry: boolean }
   | { t: 'cp'; i: number }               // Kurs-Einstufung, Frage i
 
-export const isExploreOrPredict = (s: Step) =>
-  s.t === 'cardSearch' || s.t === 'doubling' || s.t === 'name' || s.t === 'predict' || s.t === 'topology'
+const EXPLORE = new Set<Step['t']>(['cardSearch', 'doubling', 'name', 'predict', 'topology', 'sort', 'match', 'subnet', 'trace'])
+export const isExploreOrPredict = (s: Step) => EXPLORE.has(s.t)
 export const isCheck = (s: Step) => s.t === 'check'
 
 export type Rng = () => number
@@ -64,6 +70,31 @@ export class SessionModel {
   askStarted = false
   presses = 0
   lastOpDouble = false
+  // sort: aktuelle Reihenfolge (IDs), gewählter Eintrag, Markierung nach „Prüfen“ (null = seit der letzten Änderung nicht geprüft)
+  sortOrder: string[] = []
+  sortSel: string | null = null
+  sortResult: boolean[] | null = null
+  sortSolved = false
+  sortTries = 0
+  // match: rechte Spalte (Paar-IDs, gemischt), gebildete Paare links → rechts, gewählter linker Eintrag
+  matchRight: string[] = []
+  matchPairs: Record<string, string> = {}
+  matchSel: string | null = null
+  /** Beim letzten Prüfen falsch gepaarte linke Einträge (wurden gelöst) */
+  matchWrong: string[] = []
+  matchSolved = false
+  // subnet
+  prefix = 24
+  subnetMoved = false
+  /** Antwort auf die Frage: null = nicht geprüft oder seither verändert */
+  subnetOk: boolean | null = null
+  subnetSolved = false
+  // trace
+  hop = 0
+  /** Frage am aktuellen Hop richtig beantwortet */
+  hopAnswered = false
+  /** Zuletzt falsch angetipptes Gerät (für den Hinweis) */
+  hopWrong: string | null = null
 
   // Ergebnis
   finished = false
@@ -103,6 +134,9 @@ export class SessionModel {
             case 'explore.doubling': this.steps.push({ t: 'doubling', p: st }); return
             case 'name': this.steps.push({ t: 'name', p: st }); return
             case 'topology': if ((st.nodes ?? []).length > 0) this.steps.push({ t: 'topology', p: st }); return
+            case 'sort': case 'match': case 'subnet': case 'trace':
+              if (playable(st)) this.steps.push({ t: st.type, p: st })
+              return
             case 'predict': if (st.question) this.steps.push({ t: 'predict', q: st.question }); return
             case 'quiz':
               for (const id of st.atoms ?? []) {
@@ -171,6 +205,18 @@ export class SessionModel {
         break
       case 'doubling': this.dn = st.p.start ?? 15; this.presses = 0; this.lastOpDouble = false; break
       case 'topology': this.tapped = new Set(); this.focusNode = null; this.askPick = null; this.askStarted = false; break
+      case 'sort':
+        this.sortOrder = shuffleAway((st.p.sortItems ?? []).map((x) => x.id), this.rng)
+        this.sortSel = null; this.sortResult = null; this.sortSolved = false; this.sortTries = 0
+        break
+      case 'match':
+        this.matchRight = shuffleAway((st.p.pairs ?? []).map((x) => x.id), this.rng)
+        this.matchPairs = {}; this.matchSel = null; this.matchWrong = []; this.matchSolved = false
+        break
+      case 'subnet':
+        this.prefix = st.p.prefix ?? 24; this.subnetMoved = false; this.subnetOk = null; this.subnetSolved = false
+        break
+      case 'trace': this.hop = 0; this.hopAnswered = false; this.hopWrong = null; break
       default: break
     }
   }
@@ -302,6 +348,122 @@ export class SessionModel {
     this.changed()
   }
 
+  // sort
+  /** Eintrag wählen; erneutes Antippen hebt die Wahl auf */
+  selectSort(id: string) {
+    if (this.sortSolved) return
+    this.sortSel = this.sortSel === id ? null : id
+    this.changed()
+  }
+  /** Verschiebt einen Eintrag um `delta` Plätze (Pfeile, Tastatur) */
+  moveSort(id: string, delta: number) {
+    const from = this.sortOrder.indexOf(id)
+    if (from < 0) return
+    this.moveSortTo(from, Math.max(0, Math.min(this.sortOrder.length - 1, from + delta)))
+  }
+  /** Verschiebt den Eintrag von Platz `from` nach `to` (Ziehen) */
+  moveSortTo(from: number, to: number) {
+    if (this.sortSolved || from === to || from < 0 || to < 0 || from >= this.sortOrder.length || to >= this.sortOrder.length) return
+    const r = [...this.sortOrder]
+    const [x] = r.splice(from, 1)
+    r.splice(to, 0, x!)
+    this.sortOrder = r; this.sortSel = x!; this.sortResult = null
+    this.changed()
+  }
+  checkSort(p: LessonStep) {
+    if (this.sortSolved) return
+    this.sortResult = sortMarks(this.sortOrder, (p.sortItems ?? []).map((x) => x.id))
+    this.sortTries += 1
+    this.sortSolved = this.sortResult.every(Boolean)
+    if (this.sortSolved) this.sortSel = null
+    this.changed()
+  }
+
+  // match
+  /** Links antippen: wählen, nochmal antippen hebt die Wahl auf; ein gepaarter Eintrag wird gelöst */
+  tapLeft(id: string) {
+    if (this.matchSolved) return
+    this.matchWrong = []
+    if (this.matchPairs[id] !== undefined) { delete this.matchPairs[id]; this.matchPairs = { ...this.matchPairs }; this.matchSel = id }
+    else this.matchSel = this.matchSel === id ? null : id
+    this.changed()
+  }
+  /** Rechts antippen: mit dem gewählten linken Eintrag paaren; ohne Wahl löst es ein bestehendes Paar */
+  tapRight(rid: string) {
+    if (this.matchSolved) return
+    this.matchWrong = []
+    const owner = Object.keys(this.matchPairs).find((l) => this.matchPairs[l] === rid)
+    const next = { ...this.matchPairs }
+    if (this.matchSel !== null) {
+      if (owner !== undefined) delete next[owner]
+      next[this.matchSel] = rid
+      this.matchSel = null
+    } else if (owner !== undefined) {
+      delete next[owner]
+    }
+    this.matchPairs = next
+    this.changed()
+  }
+  /** Nummer eines Paars (1, 2 …) nach der Reihenfolge links, für Farbe und Beschriftung */
+  pairNumber(p: LessonStep, left: string): number | undefined {
+    if (this.matchPairs[left] === undefined) return undefined
+    return (p.pairs ?? []).filter((x) => this.matchPairs[x.id] !== undefined).findIndex((x) => x.id === left) + 1
+  }
+  get matchComplete(): boolean { return this.matchRight.length > 0 && Object.keys(this.matchPairs).length === this.matchRight.length }
+  /** Prüft, wenn alle gepaart sind: falsche Paare werden markiert und gelöst */
+  checkMatch() {
+    if (this.matchSolved || !this.matchComplete) return
+    const marks = matchMarks(this.matchPairs)
+    this.matchWrong = Object.keys(marks).filter((l) => !marks[l])
+    if (this.matchWrong.length === 0) this.matchSolved = true
+    else {
+      const next = { ...this.matchPairs }
+      for (const l of this.matchWrong) delete next[l]
+      this.matchPairs = next
+    }
+    this.matchSel = null
+    this.changed()
+  }
+
+  // subnet
+  subnetInfo(p: LessonStep) { return subnet(parseIPv4(p.address ?? '') ?? 0, this.prefix) }
+  setPrefix(p: LessonStep, v: number) {
+    if (this.subnetSolved) return
+    const { min, max } = subnetRange(p)
+    const n = Math.max(min, Math.min(max, Math.round(v)))
+    if (n === this.prefix) return
+    this.prefix = n; this.subnetMoved = true; this.subnetOk = null
+    this.changed()
+  }
+  checkSubnet(p: LessonStep) {
+    if (!p.subnetAsk || this.subnetSolved) return
+    this.subnetOk = this.prefix === p.subnetAsk.prefix
+    this.subnetSolved = this.subnetOk
+    this.changed()
+  }
+
+  // trace
+  get hopNeedsAnswer(): boolean {
+    const c = this.current
+    return c?.t === 'trace' && c.p.hops?.[this.hop]?.ask !== undefined && !this.hopAnswered
+  }
+  traceDone(p: LessonStep): boolean {
+    return this.hop >= (p.hops ?? []).length - 1 && !this.hopNeedsAnswer
+  }
+  /** Gerät antippen: beantwortet die Frage am aktuellen Hop */
+  tapTrace(id: string, p: LessonStep) {
+    const ask = p.hops?.[this.hop]?.ask
+    if (!ask || this.hopAnswered) return
+    if (id === ask.answer) { this.hopAnswered = true; this.hopWrong = null }
+    else this.hopWrong = id
+    this.changed()
+  }
+  nextHop(p: LessonStep) {
+    if (this.hopNeedsAnswer || this.hop >= (p.hops ?? []).length - 1) return
+    this.hop += 1; this.hopAnswered = false; this.hopWrong = null
+    this.changed()
+  }
+
   doubleN() { this.dn = this.dn * 2 + 1; this.presses += 1; this.lastOpDouble = true; this.changed() }
   jumpMillion() { this.dn = (1 << 20) - 1; this.presses += 1; this.lastOpDouble = false; this.changed() }
 
@@ -311,6 +473,10 @@ export class SessionModel {
       case 'cardSearch': return this.found
       case 'doubling': return this.presses > 0
       case 'topology': return this.topologyExplored(c.p) && (!c.p.ask || this.askPick !== null)
+      case 'sort': return this.sortSolved
+      case 'match': return this.matchSolved
+      case 'subnet': return c.p.subnetAsk ? this.subnetSolved : this.subnetMoved
+      case 'trace': return this.traceDone(c.p)
       default: return true
     }
   }

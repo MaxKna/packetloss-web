@@ -72,6 +72,15 @@ export interface TopoLink { a: string; b: string; label?: string; style?: string
 /** Frage zum Netzplan: das richtige Gerät antippen (wird nicht bewertet) */
 export interface TopoAsk { prompt: string; answer: string; explain?: string }
 
+/** Eintrag im Schritt „sort“; die Liste im Paket steht in der richtigen Reihenfolge */
+export interface SortItem { id: string; text: string }
+/** Paar im Schritt „match“: links fest, rechts gemischt */
+export interface MatchPair { id: string; left: string; right: string }
+/** Frage im Schritt „subnet“: das passende Präfix einstellen */
+export interface SubnetAsk { prompt: string; prefix: number; explain?: string }
+/** Station im Schritt „trace“; `ask` verlangt vor dem Weitergehen das richtige Gerät */
+export interface TraceHop { at: string; text: string; ask?: TopoAsk }
+
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 export interface LessonStep {
   type: string
@@ -89,9 +98,23 @@ export interface LessonStep {
   links?: TopoLink[]
   ask?: TopoAsk
   minTaps?: number
+  /** Erklärung nach dem Lösen (sort, match, trace) */
+  explain?: string
+  /** sort: `items` aus dem Paket, in richtiger Reihenfolge */
+  sortItems?: SortItem[]
+  /** match */
+  pairs?: MatchPair[]
+  /** subnet: Adresse, Startpräfix und Reglergrenzen; `ask` heißt hier `subnetAsk` */
+  address?: string
+  prefix?: number
+  min?: number
+  max?: number
+  subnetAsk?: SubnetAsk
+  /** trace: Stationen des Pakets im Netzplan aus `nodes`/`links` */
+  hops?: TraceHop[]
 }
 
-export const knownStepTypes = new Set(['check', 'explore.cardSearch', 'explore.doubling', 'predict', 'name', 'quiz', 'topology'])
+export const knownStepTypes = new Set(['check', 'explore.cardSearch', 'explore.doubling', 'predict', 'name', 'quiz', 'topology', 'sort', 'match', 'subnet', 'trace'])
 
 export interface Lesson {
   t?: string
@@ -270,14 +293,24 @@ export function decodeQuestion(v: unknown, at: string): Question {
   })
 }
 
+function decodeTopoAsk(v: unknown, at: string): TopoAsk {
+  const a = obj(v, at)
+  return clean({ prompt: str(a, 'prompt', at), answer: str(a, 'answer', at), explain: optStr(a, 'explain', at) })
+}
+
 function decodeStep(v: unknown, at: string): LessonStep {
   const o = obj(v, at)
-  const ask = o.ask === undefined || o.ask === null ? undefined : (() => {
-    const a = obj(o.ask, `${at}.ask`)
-    return clean({ prompt: str(a, 'prompt', `${at}.ask`), answer: str(a, 'answer', `${at}.ask`), explain: optStr(a, 'explain', `${at}.ask`) })
-  })()
+  const type = str(o, 'type', at)
+  // `items` und `ask` haben je nach Typ eine andere Form
+  const hasAsk = o.ask !== undefined && o.ask !== null
+  const ask = hasAsk && type !== 'subnet' ? decodeTopoAsk(o.ask, `${at}.ask`) : undefined
+  const subnetAsk = hasAsk && type === 'subnet' ? (() => {
+    const a = obj(o.ask, `${at}.ask`), w = `${at}.ask`
+    return clean({ prompt: str(a, 'prompt', w), prefix: int(a, 'prefix', w), explain: optStr(a, 'explain', w) })
+  })() : undefined
+  const sort = type === 'sort'
   return clean({
-    type: str(o, 'type', at),
+    type,
     question: o.question === undefined || o.question === null ? undefined : decodeQuestion(o.question, `${at}.question`),
     atoms: optArr(o, 'atoms', at, strItem),
     title: optStr(o, 'title', at),
@@ -287,7 +320,8 @@ function decodeStep(v: unknown, at: string): LessonStep {
     sorted: optBool(o, 'sorted', at),
     target: optInt(o, 'target', at),
     start: optInt(o, 'start', at),
-    items: optArr(o, 'items', at, (x, a) => {
+    sortItems: sort ? arr(o, 'items', at, (x, a) => { const i = obj(x, a); return { id: str(i, 'id', a), text: str(i, 'text', a) } }) : undefined,
+    items: sort ? undefined : optArr(o, 'items', at, (x, a) => {
       const i = obj(x, a)
       return clean({ symbol: str(i, 'symbol', a), name: str(i, 'name', a), desc: str(i, 'desc', a), image: optStr(i, 'image', a) })
     }),
@@ -301,6 +335,17 @@ function decodeStep(v: unknown, at: string): LessonStep {
     }),
     ask,
     minTaps: optInt(o, 'minTaps', at),
+    explain: optStr(o, 'explain', at),
+    pairs: optArr(o, 'pairs', at, (x, a) => { const p = obj(x, a); return { id: str(p, 'id', a), left: str(p, 'left', a), right: str(p, 'right', a) } }),
+    address: optStr(o, 'address', at),
+    prefix: optInt(o, 'prefix', at),
+    min: optInt(o, 'min', at),
+    max: optInt(o, 'max', at),
+    subnetAsk,
+    hops: optArr(o, 'hops', at, (x, a) => {
+      const h = obj(x, a)
+      return clean({ at: str(h, 'at', a), text: str(h, 'text', a), ask: h.ask === undefined || h.ask === null ? undefined : decodeTopoAsk(h.ask, `${a}.ask`) })
+    }),
   })
 }
 

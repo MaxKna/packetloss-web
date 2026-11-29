@@ -26,9 +26,10 @@ Node 22 oder neuer.
 | `src/kernel/content.ts` | Inhaltsformat lesen, Quellen zusammensetzen, Add-ons einfügen, Problemprüfung (Port von `Content.swift`) |
 | `src/kernel/engine.ts` | Event-Replay, Scheduler, Stufen, Streak, XP, Heute-Plan, Lektionsfreigabe (Port von `Engine.swift`) |
 | `src/kernel/session.ts` | Lektion, Wiederholung, Kurs-Einstufung (Port von `SessionModel.swift`) |
+| `src/kernel/steps.ts`, `subnet.ts` | Erkunden-Schritte ab 0.5.0 (`sort`, `match`, `subnet`, `trace`): was darstellbar ist, Mischen, Lösungslogik; IPv4-Subnetz-Rechnung |
 | `src/kernel/store.ts` | Ereignisse und AppState, localStorage, Sicherung |
 | `src/kernel/palette.ts` | Farben hell/dunkel aus `Theme.swift` |
-| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan, Geräte-Piktogramme, Illustrationen; `router.ts` hält Tab, Pfad und Session im Browser-Verlauf (Hash) |
+| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan (`Topology.tsx`, auch für `trace`), neue Schritte (`Steps.tsx`), Geräte-Piktogramme, Illustrationen; `router.ts` hält Tab, Pfad und Session im Browser-Verlauf (Hash) |
 | `public/content/` | Inhalte, die mit ausgeliefert werden. Eingecheckt ist nur `sample/`. |
 | `deploy/` | Dockerfile, nginx-Konfiguration und Server-Compose |
 | `tools/` | Inhalte synchronisieren, `sources.json` schreiben, Deploy |
@@ -58,6 +59,7 @@ Wie in der iOS-App:
 ## Inhalte
 
 - Die App liest `content/sources.json` (`{"sources": ["core", …]}`) und je Quelle `content/<quelle>/manifest.json` mit ihren Paketen.
+- Schritttypen: `check`, `explore.cardSearch`, `explore.doubling`, `predict`, `name`, `topology`, `quiz` und ab 0.5.0 die Erkunden-Schritte `sort` (Reihenfolge), `match` (zuordnen), `subnet` (Subnetz-Rechner) und `trace` (Paketweg im Netzplan). Sie werden nicht bewertet, Weiter ist erst nach dem Lösen aktiv, ab Fortgeschritten fallen sie beim Überspringen weg. Format: `docs/inhaltsformat.md` im App-Repo. Unbekannte oder nicht darstellbare Schritte werden übersprungen.
 - `sources.json` schreibt `tools/write-sources.mjs` aus den Ordnern in `public/content/`. `npm run dev` und `npm run build` rufen es auf.
 - Zusammensetzen wie in der iOS-App: Quellen mit Lernpfaden zuerst, das Beispielpaket nur, wenn sonst keine Lernpfade da sind. Passt eine Quelle nicht (doppelte IDs, fehlende Abschnitte oder Atome, Abschnitt ohne Pfad, `minApp` zu neu), fällt sie als Ganzes weg; die Einstellungen nennen den Grund.
 - `minApp` wird gegen die Version in `package.json` geprüft.
@@ -120,12 +122,12 @@ Bis zum ersten Deploy liefert Caddy 502. Danach: `tools/deploy-homeserver.sh`.
 - **Speicher:** localStorage statt SwiftData/CloudKit, kein Sync zwischen Geräten. Dafür Export und Import als Datei. Änderungen in einem zweiten Tab desselben Browsers werden übernommen.
 - **Inhalte:** kein Download, keine Signaturprüfung, keine Update-Anzeige; Inhalte kommen mit dem Deploy. Logos aus dem Asset-Katalog gibt es nicht, Add-ons zeigen ihren Schriftzug.
 - **Kurs-Einstufung:** die Ergebnisseite nennt den eingestuften Abschnitt (iOS bezieht sie fest auf O-Klassen).
-- **Bedienung:** keine Haptik. Ab 900 px Breite Seitenleiste statt Tabbar und mehrspaltige Tabs. In der Session wählen 1–9 eine Antwort, Enter prüft bzw. geht weiter, Escape verlässt sie (mit Rückfrage, solange sie läuft). Tab, Pfad, Abschnitt und Session stehen im Hash, Browser-Zurück navigiert innerhalb der App. SF Symbols sind durch eigene SVG-Symbole ersetzt, die Vergessenskurve ist ein SVG statt Swift Charts.
+- **Bedienung:** keine Haptik. Ab 900 px Breite Seitenleiste statt Tabbar und mehrspaltige Tabs. In der Session wählen 1–9 eine Antwort, Enter prüft bzw. geht weiter, Escape verlässt sie (mit Rückfrage, solange sie läuft). `sort`: ↑/↓ verschiebt den gewählten Eintrag, zusätzlich Ziehen mit der Maus; `match`: Tab und Enter; `subnet`: ←/→ ändert das Präfix; `trace`: Enter ist „Nächster Schritt“. Tab, Pfad, Abschnitt und Session stehen im Hash, Browser-Zurück navigiert innerhalb der App. SF Symbols sind durch eigene SVG-Symbole ersetzt, die Vergessenskurve ist ein SVG statt Swift Charts.
 - **Karten-Spiel:** verlangt ein Schritt mehr verschiedene Zahlen, als der Bereich hergibt, nimmt die Webversion so viele wie möglich (iOS hinge in einer Endlosschleife).
 
 ## Versionen
 
-Die Web-App nutzt dieselbe Versionsreihe wie die iOS-App, weil `minApp` in den Inhalten gegen sie geprüft wird: 0.4.0 kann alles darstellen, was die iOS-App 0.4.0 darstellt. Reine Web-Korrekturen erhöhen die Patch-Version. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+Die Web-App nutzt dieselbe Versionsreihe wie die iOS-App, weil `minApp` in den Inhalten gegen sie geprüft wird: 0.5.0 kann alles darstellen, was die iOS-App 0.5.0 darstellt. Reine Web-Korrekturen erhöhen die Patch-Version. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 ## Schrift
 

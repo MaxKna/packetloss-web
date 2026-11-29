@@ -15,7 +15,7 @@ const root = join(import.meta.dirname, '..', 'public', 'content')
 const ids = existsSync(join(root, 'sources.json'))
   ? (JSON.parse(readFileSync(join(root, 'sources.json'), 'utf8')) as { sources: string[] }).sources
   : ['sample']
-const load = async () => new Content(await readCandidates(fsReader(root), ids, '0.4.0'))
+const load = async () => new Content(await readCandidates(fsReader(root), ids, '0.5.0'))
 
 let mounted: Element | null = null
 /** Rendert die App neu; die vorige wird abgebaut, damit ihr Router nicht mithört. `hash` simuliert einen Deep Link. */
@@ -289,6 +289,128 @@ describe('Oberfläche', () => {
     expect(ask).toHaveBeenCalledTimes(1)
     expect(E.session).toBeNull()
     expect(location.hash).toBe('#/heute')
+  })
+
+  it('spielt die Beispiel-Lektion mit sort, match, subnet und trace über Maus und Tastatur', async () => {
+    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.5.0'))
+    const E = new Engine(C, new MemoryKV())
+    mount(E)
+    const li = C.section('demo').lessons.findIndex((L) => L.steps?.some((s) => s.type === 'trace'))
+    act(() => E.startSection('lesson', 'demo', li))
+    const S = E.session!
+    const types = S.steps.map((s) => s.t)
+    for (const t of ['sort', 'match', 'subnet', 'trace']) expect(types).toContain(t)
+    const foot = () => document.querySelector<HTMLButtonElement>('.foot .btn:last-child')!
+    for (let guard = 0; guard < 40 && !S.atEnd; guard++) {
+      const st = S.current!
+      switch (st.t) {
+        case 'topology':
+          for (const n of [...document.querySelectorAll('.topo .node')]) click(n)
+          click(byText('.foot .btn', 'Zur Frage')); click(document.querySelector('.topo .node'))
+          break
+        case 'sort': {
+          const want = (st.p.sortItems ?? []).map((x) => x.id)
+          expect(S.sortOrder).not.toEqual(want)
+          expect(foot().textContent).toBe('Prüfen')
+          key('Enter') // falsch geprüft: Hinweis, nicht bereit
+          expect(document.querySelector('.hint')?.textContent).toContain('an der richtigen Stelle')
+          expect(document.querySelectorAll('.sortitem.wrong').length).toBeGreaterThan(0)
+          expect(S.exploreReady).toBe(false)
+          // mit Klick wählen, mit ↑ verschieben
+          want.forEach((id, t) => {
+            if (S.sortSel !== id) click(document.querySelector(`.sortmain[data-id="${id}"]`))
+            while (S.sortOrder.indexOf(id) > t) key('ArrowUp')
+          })
+          // ↓ und ↑ auf dem fokussierten Eintrag
+          const last = document.querySelector<HTMLButtonElement>(`.sortmain[data-id="${want[0]}"]`)!
+          key('ArrowDown', last); expect(S.sortOrder.indexOf(want[0]!)).toBe(1)
+          key('ArrowUp', document.querySelector(`.sortmain[data-id="${want[0]}"]`)!); expect(S.sortOrder).toEqual(want)
+          // Pfeilknöpfe am gewählten Eintrag
+          click(document.querySelector('.sortitem.sel [aria-label="nach unten"]'))
+          click(document.querySelector('.sortitem.sel [aria-label="nach oben"]'))
+          expect(S.sortOrder).toEqual(want)
+          key('Enter')
+          expect(S.sortSolved).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain(st.p.explain!)
+          expect(foot().textContent).toBe('Weiter')
+          break
+        }
+        case 'match': {
+          const pairs = st.p.pairs ?? []
+          expect(foot().disabled).toBe(true)
+          const left = (id: string) => [...document.querySelectorAll('.match .matchcol')[0]!.querySelectorAll('.mitem')][pairs.findIndex((x) => x.id === id)]
+          const right = (id: string) => [...document.querySelectorAll('.match .matchcol')[1]!.querySelectorAll('.mitem')][S.matchRight.indexOf(id)]
+          // erst alles um eins verschoben (falsch), dann richtig
+          pairs.forEach((x, i) => { click(left(x.id)); click(right(pairs[(i + 1) % pairs.length]!.id)) })
+          expect(document.querySelectorAll('.mitem .badge').length).toBe(pairs.length * 2)
+          key('Enter')
+          expect(S.matchWrong).toHaveLength(pairs.length)
+          expect(document.querySelector('.hint')?.textContent).toContain('stimmen nicht')
+          expect(document.querySelectorAll('.match .mitem.wrong').length).toBe(pairs.length)
+          pairs.forEach((x) => { click(left(x.id)); click(right(x.id)) })
+          key('Enter')
+          expect(S.matchSolved).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain(st.p.explain!)
+          break
+        }
+        case 'subnet': {
+          const target = st.p.subnetAsk!.prefix
+          expect(document.querySelector('.cidr')?.textContent).toBe('192.168.10.0/24')
+          while (S.prefix < target - 1) key('ArrowRight')
+          key('Enter')
+          expect(document.querySelector('.hint')?.textContent).toMatch(/Noch nicht: [\d.]+ nutzbare Adressen/)
+          key('ArrowRight')
+          key('ArrowLeft'); key('ArrowRight')
+          expect(S.prefix).toBe(target)
+          expect(document.querySelector('.subnet')?.textContent).toContain('255.255.255.192')
+          expect(document.querySelectorAll('.bits .bit.net').length).toBe(target)
+          key('Enter')
+          expect(S.subnetSolved).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain('62')
+          break
+        }
+        case 'trace': {
+          const hops = st.p.hops ?? []
+          expect(document.querySelector('.topo .packet')).not.toBeNull()
+          for (let h = 0; h < hops.length - 1; h++) {
+            expect(document.querySelector('.infopanel')?.textContent).toContain(hops[h]!.text)
+            const ask = hops[h]!.ask
+            if (ask) {
+              expect(foot().disabled).toBe(true)
+              key('Enter'); expect(S.hop).toBe(h)
+              const wrong = [...document.querySelectorAll<HTMLButtonElement>('.topo .node')].find((n) => n.getAttribute('aria-label') !== st.p.nodes!.find((x) => x.id === ask.answer)!.label)
+              click(wrong)
+              expect(document.querySelector('.hint')).not.toBeNull()
+              const right = [...document.querySelectorAll<HTMLButtonElement>('.topo .node')].find((n) => n.getAttribute('aria-label') === st.p.nodes!.find((x) => x.id === ask.answer)!.label)!
+              click(right)
+              // Fokus bleibt auf dem jetzt gesperrten Gerät: Enter geht trotzdem weiter
+              const now = [...document.querySelectorAll<HTMLButtonElement>('.topo .node')].find((n) => n.getAttribute('aria-label') === right.getAttribute('aria-label'))!
+              expect(now.disabled).toBe(true)
+              key('Enter', now)
+              expect(S.hop).toBe(h + 1)
+              continue
+            }
+            if (h > 0) expect(document.querySelectorAll('.topo svg.links g.hi').length).toBe(1)
+            key('Enter')
+            expect(S.hop).toBe(h + 1)
+          }
+          expect(S.exploreReady).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain(st.p.explain!)
+          break
+        }
+        case 'q': {
+          const q = S.question(st)!
+          click(document.querySelectorAll('.opt')[S.perm.indexOf(Q.answerIndex(q)!)])
+          click(byText('.foot .btn', 'Prüfen'))
+          break
+        }
+        default: break
+      }
+      expect(S.exploreReady || st.t === 'q').toBe(true)
+      key('Enter')
+    }
+    expect(S.atEnd).toBe(true)
+    expect(document.body.textContent).toContain('lektion abgeschlossen')
   })
 
   it('Tagesbudget: Hinweis-Dialog statt Sperre, Einstellungen → Lernen', async () => {

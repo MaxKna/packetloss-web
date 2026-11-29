@@ -6,6 +6,21 @@ Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den In
 
 ## [Unveröffentlicht]
 
+## [0.5.0] – 2026-11-29
+
+Vier neue Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.5.0"`; ältere Apps überspringen sie.
+
+### Hinzugefügt
+- `sort`: Einträge in die richtige Reihenfolge bringen. Antippen und mit ↑/↓ verschieben, mit der Maus ziehen oder per Tastatur (↑/↓ auf dem gewählten Eintrag). Die App mischt nie schon richtig. „Prüfen“ markiert richtige und falsche Stellen.
+- `match`: links wählen, rechts zuordnen. Paare bekommen Farbe und Nummer, erneutes Antippen löst sie. „Prüfen“ (wenn alle gepaart sind) markiert falsche Paare und löst sie.
+- `subnet`: Subnetz-Rechner mit Regler und +/- (←/→ auf der Tastatur): Schreibweise, Maske, 32 Bits als Balken, Netz- und Broadcast-Adresse, erste und letzte Geräteadresse, nutzbare Adressen. Optional mit Frage nach dem passenden Präfix („Noch nicht: n nutzbare Adressen“).
+- `trace`: einem Paket durch den Netzplan folgen. Aktuelles Gerät und Verbindung hervorgehoben, Paket-Punkt springt mit, Text im Info-Panel, „Nächster Schritt“ (Enter). Hops mit Frage verlangen vorher das richtige Gerät.
+- Alle vier werden nicht bewertet, Weiter erst nach dem Lösen, beliebig viele Versuche. Ab Fortgeschritten fallen sie wie `name` und `topology` beim Überspringen weg. Schritte, die die App nicht darstellen kann (etwa ungültige Adresse, unbekanntes Gerät), überspringt sie.
+- Beispielpaket wie in der App: die Lektion „Ein kleines Netz“ zeigt je einen Schritt jedes Typs (`minApp` 0.5.0).
+
+### Geändert
+- Enter auf einem Knopf, der gerade gesperrt wurde (etwa ein angetipptes Gerät), löst wieder den Hauptknopf unten aus.
+
 ## [0.4.2] – 2026-11-29
 
 Web-Patch: Tagesbudget statt Tagessperre. `minApp` 0.4.0 wird weiter erfüllt.
