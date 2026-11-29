@@ -1,0 +1,495 @@
+// Session-Bildschirm: Lektion, Wiederholung, Einstufung (SessionView.swift)
+import type { ComponentChildren } from 'preact'
+import { useEffect, useRef } from 'preact/hooks'
+import { Fmt, Q, type LessonStep, type Question } from '../kernel/content'
+import { Engine } from '../kernel/engine'
+import { isCheck, type SessionModel, type Step } from '../kernel/session'
+import { useE, useTint } from './ctx'
+import { BrandMark, Btn, Callout, CodeBlock, FbText, Foot, H2, Hairline, Icon, Inline, Label2, Note, Tag2 } from './bits'
+import { DeviceGlyph } from './Devices'
+import { TopologyView } from './Topology'
+
+export function SessionView() {
+  const E = useE(), tint = useTint()
+  const S = E.session!
+  const color = tint(E.colorOfSession(S))
+  const scroller = useRef<HTMLDivElement>(null)
+  useEffect(() => { scroller.current?.scrollTo(0, 0) }, [S.i])
+  useEffect(() => {
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') E.endSession() }
+    document.addEventListener('keydown', esc)
+    return () => { document.body.style.overflow = prev; document.removeEventListener('keydown', esc) }
+  }, [])
+  const addon = S.kind === 'lesson' ? E.C.addonOf(S.section) : undefined
+  const total = S.steps.length, n = Math.min(S.i + 1, total)
+  return (
+    <div class="session" role="dialog" aria-modal="true" aria-label="Session">
+      <div class="top">
+        <div class="column">
+          <button type="button" class="iconbtn" aria-label="Session beenden" onClick={() => E.endSession()}>{Icon.close()}</button>
+          <div class="progress"><i style={{ width: `${S.progress * 100}%`, background: color }} /></div>
+          <span class="mono muted tnum" style={{ fontSize: '12px' }}>{S.atEnd ? 'fertig' : `${Fmt.pad(n)}/${Fmt.pad(total)}`}</span>
+        </div>
+        {addon?.brand && <div class="column" style={{ paddingBottom: '6px' }}><BrandMark addon={addon} size={13} color={color} /></div>}
+      </div>
+      <div class="scroll" ref={scroller}>
+        <div class="column content"><Content S={S} color={color} /></div>
+      </div>
+      <FootView S={S} />
+    </div>
+  )
+}
+
+function Content({ S, color }: { S: SessionModel; color: string }) {
+  if (S.atEnd) return S.kind === 'placement' ? <PlacementResults S={S} /> : <Results S={S} />
+  const st = S.current!
+  switch (st.t) {
+    case 'cardSearch': case 'doubling': case 'name': return <ExploreView S={S} step={st.p} color={color} />
+    case 'topology': return <TopologyView S={S} step={st.p} color={color} />
+    case 'offer': return <Offer S={S} />
+    default: return <QuestionBody S={S} st={st} color={color} />
+  }
+}
+
+function Offer({ S }: { S: SessionModel }) {
+  const E = useE()
+  const known = E.placeResult(S.section, S.lessonIndex) === 'known'
+  return (
+    <>
+      <Tag2 text="aus deiner einstufung" color="var(--muted)" />
+      <H2 t={known ? 'Das kennst du schon' : 'Einiges davon kennst du schon'} />
+      <p class="lead">{known
+        ? 'Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. Du kannst sie trotzdem ganz durchgehen oder direkt zu den Abfragen springen.'
+        : 'Du kannst den Teil zum Ausprobieren überspringen und direkt zu den Abfragen gehen. Richtige Antworten starten dann eine Stufe höher.'}</p>
+    </>
+  )
+}
+
+// MARK: Fuß
+
+function FootView({ S }: { S: SessionModel }) {
+  const E = useE()
+  if (S.atEnd) return <Foot><Btn onClick={() => E.endSession()}>Zum Pfad</Btn></Foot>
+  const st = S.current!
+  switch (st.t) {
+    case 'topology': case 'cardSearch': case 'doubling': case 'name': {
+      if (st.t === 'topology' && st.p.ask && S.topologyExplored(st.p) && !S.askStarted) {
+        const p = st.p
+        return <Foot><Btn onClick={() => S.startAsk(p)}>Zur Frage</Btn></Foot>
+      }
+      const label = S.exploreReady ? 'Weiter'
+        : st.t === 'doubling' ? 'Erst verdoppeln'
+          : st.t === 'topology' ? (st.p.ask && S.askStarted ? 'Erst das Gerät antippen' : 'Erst die Geräte erkunden')
+            : 'Erst die Karte finden'
+      return <Foot><Btn disabled={!S.exploreReady} onClick={() => S.next()}>{label}</Btn></Foot>
+    }
+    case 'offer':
+      return <Foot><div class="btnrow"><Btn s="outline" onClick={() => S.next()}>Alles machen</Btn><Btn onClick={() => S.skipExplore()}>Zu den Abfragen</Btn></div></Foot>
+    case 'cp':
+      return <Foot><div class="btnrow"><Btn s="outline" onClick={() => S.cpAnswer(true)}>Weiß ich nicht</Btn><Btn disabled={S.sel === null} onClick={() => S.cpAnswer(false)}>Weiter</Btn></div></Foot>
+    default:
+      return <QuestionFoot S={S} st={st} />
+  }
+}
+
+function QuestionFoot({ S, st }: { S: SessionModel; st: Step }) {
+  const q = S.question(st)
+  if (!q) return null
+  if (!S.checked) {
+    return (
+      <Foot>
+        {isCheck(st)
+          ? <div class="btnrow"><Btn s="outline" onClick={() => S.unknown()}>Weiß ich nicht</Btn><Btn disabled={!S.canCheck} onClick={() => S.check()}>Prüfen</Btn></div>
+          : <Btn disabled={!S.canCheck} onClick={() => S.check()}>Prüfen</Btn>}
+      </Foot>
+    )
+  }
+  if (isCheck(st)) {
+    if (S.ok) {
+      return (
+        <Foot kind="ok">
+          <div class="verdict okc">✓ richtig · das kennst du schon</div>
+          <FbText t={q.explain + ' Du kannst das Entdecken überspringen. Die Abfragen kommen trotzdem, und richtige Antworten starten dann eine Stufe höher.'} />
+          <div class="btnrow"><Btn s="outline" onClick={() => S.next()}>Alles machen</Btn><Btn s="ok" onClick={() => S.skipExplore()}>Überspringen</Btn></div>
+        </Foot>
+      )
+    }
+    return (
+      <Foot kind="info">
+        <div class="verdict">kein problem</div>
+        <FbText t="Genau das baust du in den nächsten Minuten selbst auf. Am Ende kannst du diese Frage beantworten." />
+        <Btn onClick={() => S.next()}>Los geht’s</Btn>
+      </Foot>
+    )
+  }
+  const ok = S.ok === true
+  const isQ = st.t === 'q', retry = st.t === 'q' && st.retry
+  const sched = !isQ ? null : S.lastGraded !== null ? `→ nächste abfrage in ${Fmt.days(S.lastGraded)}` : retry ? '→ sitzt besser · planung bleibt bei morgen' : null
+  const why = !ok ? Q.why(q, S.sel) : undefined
+  const picked = S.sel !== null ? Q.options(q)[S.sel] : undefined
+  return (
+    <Foot kind={ok ? 'ok' : 'bad'}>
+      <div class={`verdict ${ok ? 'okc' : 'badc'}`}>{ok ? '✓ richtig' : '✗ nicht ganz'}</div>
+      {!ok && <p class="fb"><Inline text={`Richtig wäre \`${Q.rightText(q)}\``} /></p>}
+      {!ok && why && picked !== undefined && <p class="fb"><Inline text={`\`${picked}\`: ${why}`} /></p>}
+      {q.explain && <FbText t={q.explain} />}
+      {!ok && isQ && <div class="mono muted" style={{ fontSize: '12px' }}>→ kommt in dieser session nochmal, in anderer form</div>}
+      {ok && sched && <div class="mono muted" style={{ fontSize: '12px' }}>{sched}</div>}
+      <Btn s={ok ? 'ok' : 'bad'} onClick={() => S.next()}>Weiter</Btn>
+    </Foot>
+  )
+}
+
+// MARK: Fragen
+
+function QuestionBody({ S, st, color }: { S: SessionModel; st: Step; color: string }) {
+  const E = useE()
+  const q = S.question(st)
+  if (!q) return null
+  const code = E.C.codeFor(q.codeRef)
+  let tag: ComponentChildren = null
+  switch (st.t) {
+    case 'cp': tag = <Tag2 text={`einstufung · frage ${st.i + 1}/${S.steps.length} · lektion ${Fmt.pad((q.lesson ?? 0) + 1)}`} color="var(--muted)" />; break
+    case 'check': tag = <Tag2 text="einstufung · wird nicht bewertet" color="var(--muted)" />; break
+    case 'predict': tag = <Tag2 text="vorhersage" color={color} />; break
+    case 'q':
+      tag = st.retry ? <Tag2 text="nochmal · anders gefragt" color="var(--bad)" />
+        : st.review ? <Tag2 text={`wiederholung · ${E.C.section(E.C.atom(st.atom).topic).name.toLowerCase()}`} color="var(--warn)" />
+          : <Tag2 text={q.kind === 'transfer' ? 'abfrage · anwenden' : 'abfrage'} color={color} />
+      break
+  }
+  return (
+    <>
+      {tag}
+      {isCheck(st) && (
+        <>
+          <H2 t="Weißt du das schon?" />
+          <p class="lead">Wenn ja, überspringst du den Entdecken-Teil und gehst direkt zu den Abfragen.</p>
+        </>
+      )}
+      {q.image && <div class="glyphbox"><DeviceGlyph kind={q.image} accent={color} /></div>}
+      <H2 t={q.prompt} size={isCheck(st) ? 18 : 21} />
+      {code && <CodeBlock code={code} />}
+      {q.type === 'fill' ? <Fill S={S} q={q} color={color} /> : <Options S={S} q={q} />}
+    </>
+  )
+}
+
+function Options({ S, q }: { S: SessionModel; q: Question }) {
+  const opts = Q.options(q), ans = Q.answerIndex(q)
+  return (
+    <div class="opts" role="radiogroup">
+      {S.perm.map((i) => {
+        const selected = S.sel === i
+        const right = S.checked && i === ans
+        const wrong = S.checked && selected && i !== ans
+        const cls = ['opt', q.mono ? 'mono' : '', right ? 'right' : wrong ? 'wrong' : selected ? 'sel' : ''].filter(Boolean).join(' ')
+        return (
+          <button key={i} type="button" role="radio" aria-checked={selected} class={cls} disabled={S.checked} onClick={() => S.select(i)}>
+            {opts[i]}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+function Fill({ S, q, color }: { S: SessionModel; q: Question; color: string }) {
+  const parts = (q.sentence ?? '').split('___')
+  const tokens = Q.options(q)
+  const blank = S.sel !== null && S.sel >= 0 ? tokens[S.sel] : '      '
+  const c = S.checked ? (S.ok ? 'var(--ok)' : 'var(--bad)') : 'var(--ink)'
+  return (
+    <>
+      <p class="sentence">
+        {parts[0] ?? ''}
+        <span class="blank" style={{ color: S.checked ? c : color, textDecorationColor: color }}> {blank} </span>
+        {parts.length > 1 ? parts[1] : ''}
+      </p>
+      <div class="wrap">
+        {S.perm.map((i) => (
+          <button key={i} type="button" class={`token ${S.sel === i ? 'used' : ''}`} disabled={S.checked} onClick={() => S.select(i)}>{tokens[i]}</button>
+        ))}
+      </div>
+    </>
+  )
+}
+
+// MARK: Entdecken
+
+function ExploreView({ S, step, color }: { S: SessionModel; step: LessonStep; color: string }) {
+  const header = (tag: string) => (
+    <>
+      <Tag2 text={tag} color={color} />
+      {step.title && <H2 t={step.title} />}
+      {step.lead && <p class="lead">{step.lead}</p>}
+    </>
+  )
+  const cols = S.count <= 8 ? 4 : 5
+  const card = (label: string, o: { up: boolean; hit: boolean; out: boolean; hint?: string; disabled: boolean; aria: string; onClick: () => void }) => (
+    <button type="button" class={`pcard ${o.up ? 'up' : ''} ${o.hit ? 'hit' : ''} ${o.out ? 'out' : ''}`} disabled={o.disabled} aria-label={o.aria} onClick={o.onClick}>
+      <span class="v">{label}</span>
+      {o.hint && <span class="h">{o.hint}</span>}
+    </button>
+  )
+  const gameHead = (target: number, counter: string) => (
+    <div class="row base">
+      <span class="grow"><span class="muted" style={{ fontSize: '14px' }}>gesucht </span><span class="mono" style={{ fontSize: '17px', fontWeight: 600 }}>{target}</span></span>
+      <span class="mono muted tnum" style={{ fontSize: '12px' }}>{counter}</span>
+    </div>
+  )
+
+  if (step.type === 'explore.cardSearch' && step.sorted !== true) {
+    const n = S.upUnsorted.length, total = S.count, t = S.target
+    return (
+      <>
+        {header('entdecken')}
+        {gameHead(t, `${n} aufgedeckt`)}
+        <div class="cards" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          {S.cards.map((v, i) => {
+            const up = S.upUnsorted.includes(i)
+            return <div key={i}>{card(up ? String(v) : '?', { up, hit: up && v === t, out: false, disabled: up || S.found, aria: up ? String(v) : 'verdeckte Karte', onClick: () => S.flipUnsorted(i) })}</div>
+          })}
+        </div>
+        {S.found && (
+          <Callout>
+            {n === total
+              ? <><b>Alle {total} aufgedeckt.</b> Das ist der schlimmste Fall: Die {t} lag ganz hinten.</>
+              : <><b>Gefunden nach {n} Karte{n > 1 ? 'n' : ''}.</b> Das war Glück. Im schlimmsten Fall liegt die {t} ganz hinten, dann brauchst du alle {total}.</>}
+            {' '}Bei gemischten Karten hilft dir keine aufgedeckte Karte bei der nächsten.
+          </Callout>
+        )}
+      </>
+    )
+  }
+  if (step.type === 'explore.cardSearch') {
+    const f = S.flips, left = S.found ? 1 : S.hi - S.lo + 1, mx = S.maxTries
+    return (
+      <>
+        {header('entdecken')}
+        {gameHead(S.target, `${f} versuch${f === 1 ? '' : 'e'} · ${left} möglich`)}
+        <div class="cards" style={{ gridTemplateColumns: `repeat(${cols}, 1fr)` }}>
+          {S.cards.map((v, i) => {
+            const u = S.upSorted[i]
+            const out = u === undefined && (i < S.lo || i > S.hi)
+            return (
+              <div key={i}>{card(u !== undefined ? String(v) : '?', {
+                up: u !== undefined, hit: u === 'hit', out: out && !S.found,
+                hint: u === 'higher' ? 'höher ›' : u === 'lower' ? '‹ tiefer' : undefined,
+                disabled: u !== undefined || out || S.found, aria: u !== undefined ? String(v) : out ? 'ausgeschlossen' : 'verdeckte Karte',
+                onClick: () => S.flipSorted(i),
+              })}</div>
+            )
+          })}
+        </div>
+        {!S.found && f > 0 && <Note text="Ausgegraute Karten können es nicht mehr sein." />}
+        {S.found && (
+          <>
+            <Callout>
+              {f <= mx
+                ? <><b>Gefunden in {f} Versuch{f === 1 ? '' : 'en'}.</b> Jeder Versuch schließt etwa die Hälfte der übrigen Karten aus. Wer immer die Mitte nimmt, braucht bei {S.count} Karten nie mehr als {mx}.</>
+                : <><b>Gefunden in {f} Versuchen.</b> Tipp: Nimm immer die Mitte des Bereichs, der noch übrig ist. Dann fällt jedes Mal die Hälfte weg, und {mx} Versuche reichen immer.</>}
+            </Callout>
+            <div><Btn s="outline" small full={false} onClick={() => { S.newSortedGame(); S.engine.emit() }}>Nochmal mit neuen Karten</Btn></div>
+          </>
+        )}
+      </>
+    )
+  }
+  if (step.type === 'explore.doubling') {
+    const n = S.dn, lg = Math.round(Math.log2(n + 1)), show = S.lastOpDouble
+    const dblRow = (label: string, steps: string, time: string, delta: string | null, lin: boolean) => (
+      <div class="box row">
+        <div class="grow col" style={{ gap: '2px' }}>
+          <span class="muted" style={{ fontSize: '14px' }}>{label}</span>
+          <span class="mono tnum" style={{ fontSize: '22px', fontWeight: 500 }}>{steps}</span>
+          <span class="mono faint" style={{ fontSize: '11.5px' }}>{time} im schlimmsten Fall</span>
+        </div>
+        {delta && <span class="delta" style={{ color: lin ? 'var(--bad)' : 'var(--ok)', background: lin ? 'var(--badSoft)' : 'var(--okSoft)' }}>{delta}</span>}
+      </div>
+    )
+    const million = (1 << 20) - 1
+    return (
+      <>
+        {header('entdecken')}
+        <div class="stack8">
+          <div class="row base" style={{ gap: '8px' }}>
+            <span class="mono muted" style={{ fontSize: '14px' }}>n =</span>
+            <span class="mono tnum" style={{ fontSize: '26px', fontWeight: 500 }}>{Fmt.int(n)}</span>
+          </div>
+          {dblRow('Gemischt durchsuchen', Fmt.int(n), Fmt.time(n), show ? '×2' : null, true)}
+          {dblRow('Sortiert halbieren', String(lg), Fmt.time(lg), show ? '+1' : null, false)}
+          <div class="btnrow">
+            <Btn s="outline" small disabled={n >= 2 ** 30} onClick={() => S.doubleN()}>Verdoppeln</Btn>
+            <Btn s="outline" small disabled={n >= million} onClick={() => S.jumpMillion()}>Auf 1 Million</Btn>
+          </div>
+        </div>
+        {S.presses > 0 && (n >= million
+          ? (() => {
+            const size = n >= 2 ** 30 - 1 ? 'einer Milliarde' : `${Fmt.int(Math.round(n / 1e6))} Million` + (n >= 2_000_000 ? 'en' : '')
+            return <Callout>Bei rund {size} Karten: <b>{Fmt.time(n)}</b> gegen <b>{Fmt.time(lg)}.</b> Je größer n, desto weiter liegen die beiden auseinander.</Callout>
+          })()
+          : <Callout>Gemischt verdoppeln sich die Schritte mit n. Sortiert kommt bei jeder Verdopplung nur ein Schritt dazu.</Callout>)}
+        <Note text="Genau genommen wird aus n jeweils 2n + 1, damit beim Halbieren immer eine Mitte da ist." />
+      </>
+    )
+  }
+  // name
+  return (
+    <>
+      {header('benennen')}
+      <div class="col">
+        <Hairline />
+        {(step.items ?? []).map((it, i) => (
+          <div key={i}>
+            <div class="namecard">
+              <div class="sym" style={{ color }}>{it.image ? <DeviceGlyph kind={it.image} accent={color} /> : it.symbol}</div>
+              <div class="grow col" style={{ gap: '4px' }}>
+                <span style={{ fontSize: '15px', fontWeight: 600 }}>{it.name}</span>
+                <span class="muted" style={{ fontSize: '14px' }}>{it.desc}</span>
+              </div>
+            </div>
+            <Hairline />
+          </div>
+        ))}
+      </div>
+      {step.note && <Callout>{step.note}</Callout>}
+    </>
+  )
+}
+
+// MARK: Ergebnisse
+
+function KPIRow({ items }: { items: { v: string; l: string; ok?: boolean }[] }) {
+  return (
+    <div class="kpis">
+      {items.map((k, i) => <div key={i}><span class="v" style={k.ok ? { color: 'var(--ok)' } : undefined}>{k.v}</span><span class="l">{k.l}</span></div>)}
+    </div>
+  )
+}
+
+function Results({ S }: { S: SessionModel }) {
+  const E = useE(), tint = useTint()
+  const ids = S.firstOrder
+  const okN = ids.filter((id) => S.first[id] === true).length
+  const left = E.dueAtoms().length
+  const x = E.xpToday, goal = Engine.goal
+  const goalHit = S.goalBefore < goal && x >= goal
+  const sec = E.C.sections[S.section]
+  const next = S.kind === 'lesson' ? E.nextLesson(S.section) : undefined
+  const L = next !== undefined ? sec?.lessons[next] : undefined
+  return (
+    <>
+      <div class="stack6">
+        <Tag2 text={S.kind === 'lesson' ? 'lektion abgeschlossen' : 'wiederholung abgeschlossen'} color={tint(E.colorOfSession(S))} />
+        <H2 size={24} t={S.kind === 'lesson'
+          ? `${sec?.name ?? ''} · ${Fmt.pad(S.lessonIndex + 1)} ${sec?.lessons[S.lessonIndex]?.t ?? ''}`
+          : `${ids.length} Konzept${ids.length === 1 ? '' : 'e'} wiederholt`} />
+        <p class="lead muted">{okN === ids.length ? 'Alles beim ersten Versuch richtig.' : `${okN} von ${ids.length} beim ersten Versuch richtig. Der Rest kommt morgen wieder.`}</p>
+      </div>
+      <KPIRow items={[
+        { v: `${okN}/${ids.length}`, l: 'korrekt', ok: true },
+        { v: `+${S.xp}`, l: 'xp' },
+        { v: `${Math.min(x, goal)}/${goal}`, l: goalHit ? 'tagesziel ✓' : 'tagesziel', ok: x >= goal },
+      ]} />
+      <div class="stack10">
+        <Week />
+        <div class="mono" style={{ fontSize: '12.5px' }}>
+          {S.streakResult === 'counted'
+            ? <><span class="muted">streak </span><b class="okc">{E.state.streak} {E.state.streak === 1 ? 'tag' : 'tage'}</b><span class="muted"> · heute gezählt</span></>
+            : S.streakResult === 'already'
+              ? <><span class="muted">streak </span><b class="okc">{E.state.streak} tage</b><span class="muted"> · heute schon gezählt</span></>
+              : <><span class="muted">streak </span><b class="warnc">offen</b><span class="muted"> · noch {left} wiederholung{left > 1 ? 'en' : ''} fällig, dann zählt der tag</span></>}
+        </div>
+      </div>
+      {ids.length > 0 && (
+        <div class="col">
+          <Label2 text="planung · nächste abfrage" />
+          {ids.map((id) => {
+            const ok = S.first[id] === true, m = E.mem[id]
+            return (
+              <div key={id}>
+                <div class="row base" style={{ gap: '10px', padding: '10px 0' }}>
+                  <span class="mono" style={{ fontSize: '12px', width: '16px', color: ok ? 'var(--ok)' : 'var(--bad)' }}>{ok ? '✓' : '✗'}</span>
+                  <span class="grow" style={{ fontSize: '14px' }}>{E.C.atom(id).title}</span>
+                  <span class="mono nowrap" style={{ fontSize: '12px' }}>+{S.firstInt[id] ?? 0} d</span>
+                  <span class="mono faint" style={{ fontSize: '12px' }}>s{m ? Engine.stage(m) : 1}</span>
+                </div>
+                <Hairline />
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {L && next !== undefined && <Note mono text={`als nächstes: ${Fmt.pad(next + 1)} · ${(L.t ?? '').toLowerCase()} · ${L.k.split(':')[0] ?? ''}`} />}
+    </>
+  )
+}
+
+function Week() {
+  const E = useE()
+  const on = new Set(E.state.streakHistory)
+  const names = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+  return (
+    <div class="week" role="img" aria-label={`Streak: ${E.shownStreak} Tage`}>
+      {[-6, -5, -4, -3, -2, -1, 0].map((off) => {
+        const d = E.day + off
+        const date = new Date(); date.setDate(date.getDate() + off)
+        return (
+          <div key={off}>
+            <i class={(on.has(d) ? 'on' : '') + (off === 0 ? ' today' : '')} />
+            <span class={off === 0 ? 'today' : ''}>{names[date.getDay()]}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+function PlacementResults({ S }: { S: SessionModel }) {
+  const E = useE(), tint = useTint()
+  const r = S.placeRes ?? []
+  const c = (k: string) => r.filter((x) => x === k).length
+  // iOS bezieht sich hier fest auf O-Klassen; die Web-App nimmt den eingestuften Abschnitt
+  const sec = E.C.section(S.section)
+  const lessons = sec.lessons
+  const saved = lessons.reduce((a, l, i) => a + (r[i] === 'known' ? l.min : 0), 0)
+  const tip = (b: string, t: string) => (
+    <div class="col" style={{ gap: '2px' }}>
+      <span class="mono muted" style={{ fontSize: '11.5px', fontWeight: 500 }}>{b}</span>
+      <span style={{ fontSize: '14px' }}>{t}</span>
+    </div>
+  )
+  return (
+    <>
+      <div class="stack6">
+        <Tag2 text="einstufung abgeschlossen" color={tint(E.colorOfSession(S))} />
+        <H2 size={24} t={`Dein Einstieg in ${sec.name}`} />
+      </div>
+      <KPIRow items={[{ v: `${c('known')}/${lessons.length}`, l: 'lektionen bekannt', ok: true }, { v: `${saved} min`, l: 'lektionszeit gespart' }]} />
+      <div class="col">
+        <Hairline />
+        {lessons.map((l, i) => (
+          <div key={i}>
+            <div class="row base" style={{ gap: '10px', padding: '10px 0' }}>
+              <span class="mono faint" style={{ fontSize: '12px', width: '28px' }}>{Fmt.pad(i + 1)}</span>
+              <span class="grow" style={{ fontSize: '14px' }}>{l.t ?? ''}</span>
+              {r[i] === 'known' ? <span class="mono okc" style={{ fontSize: '12px' }}>bekannt</span>
+                : r[i] === 'partial' ? <span class="mono warnc" style={{ fontSize: '12px' }}>kürzer</span>
+                  : <span class="mono faint" style={{ fontSize: '12px' }}>neu</span>}
+            </div>
+            <Hairline />
+          </div>
+        ))}
+      </div>
+      <div class="stack12">
+        {tip('bekannt', 'Die Lektion entfällt. Ihre Konzepte steigen auf Stufe 3 ein und kommen in einer Woche als Wiederholung. Sitzen sie dann nicht, fallen sie normal zurück.')}
+        {tip('kürzer', 'Den Teil zum Ausprobieren kannst du überspringen. Die Abfragen bleiben.')}
+        {tip('neu', 'Die ganze Lektion, wie gewohnt.')}
+      </div>
+    </>
+  )
+}
+
