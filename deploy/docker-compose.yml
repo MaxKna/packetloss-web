@@ -1,0 +1,15 @@
+# Server-Compose für den Homeserver (/opt/docker/packetloss). Nicht für lokale Tests umbauen:
+# Der Deploy-Hook übernimmt diese Datei. Caddy erreicht den Container über das Netz caddy
+# unter packetloss-web:80, Ports werden nicht veröffentlicht.
+services:
+  packetloss-web:
+    build: .
+    image: packetloss-web:latest
+    container_name: packetloss-web
+    restart: unless-stopped
+    networks:
+      - caddy
+
+networks:
+  caddy:
+    external: true
