@@ -6,6 +6,14 @@ Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den In
 
 ## [Unveröffentlicht]
 
+## [0.6.0] – 2026-11-30
+
+### Geändert
+- Einstufungsfragen am Anfang einer Lektion mischen ihre Antworten wie jede andere Frage. Vorher stand die richtige Antwort meist oben, und wer immer die erste tippte, konnte ab Fortgeschritten das Entdecken überspringen.
+
+### Hinzugefügt
+- Bild `node` (neutraler Knoten) für Graphen und Aufrufbäume in Netzplänen (`topology`, `trace`); Kantengewichte stehen in `links[].label`. Ältere Apps zeigen dort „?“.
+
 ## [0.5.0] – 2026-11-29
 
 Vier neue Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.5.0"`; ältere Apps überspringen sie.

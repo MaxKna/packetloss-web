@@ -6,7 +6,7 @@ import { alpha, useK } from './ctx'
 export const knownDevices = new Set([
   'internet', 'router', 'switch', 'patchpanel', 'ap', 'modem', 'firewall', 'pc', 'laptop', 'printer',
   'server', 'nas', 'phone', 'konnektor', 'terminal', 'rj45', 'fiber', 'usv', 'rack', 'cable',
-  'ct', 'mrt', 'xray', 'card', 'workstation',
+  'ct', 'mrt', 'xray', 'card', 'workstation', 'node',
 ])
 
 export function DeviceGlyph({ kind, color, accent, class: cls }: { kind: string; color?: string; accent?: string; class?: string }) {
@@ -177,6 +177,11 @@ export function DeviceGlyph({ kind, color, accent, class: cls }: { kind: string;
       break
     case 'cable':
       strokeD('M10 56 C50 70 70 10 110 24', acc)
+      break
+    case 'node':
+      // Neutraler Knoten für Graphen und Aufrufbäume
+      els.push(<circle cx={60} cy={40} r={24} fill={alpha(acc, 0.12)} stroke={acc} stroke-width={3} />)
+      dot(60, 40, 5, ink)
       break
     default:
       text('?', 60, 40, 34)

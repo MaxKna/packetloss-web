@@ -189,9 +189,8 @@ export class SessionModel {
     if (!st) return
     const q = this.question(st)
     if (q) {
-      // Einstufungsfrage in fester Reihenfolge, sonst gemischt
-      const idx = q.choices.map((_, i) => i)
-      this.perm = isCheck(st) ? idx : this.shuffled(idx)
+      // Immer gemischt, auch Einstufungsfragen: sonst verrät die Position die Antwort
+      this.perm = this.shuffled(q.choices.map((_, i) => i))
     }
     switch (st.t) {
       case 'cardSearch':
