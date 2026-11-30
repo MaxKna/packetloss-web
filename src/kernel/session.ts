@@ -3,7 +3,10 @@
 
 import { Q, type Content, type LessonStep, type Question } from './content'
 import type { Engine, StreakResult } from './engine'
-import { matchMarks, playable, shuffleAway, sortMarks, subnetRange } from './steps'
+import {
+  codeLines, estFromPos, estNudge, estSnap, estStart, estVerdict, fillIds, fillMarks, matchMarks, playable, seqFirstWrong, seqSlots,
+  shuffleAway, SOLUTION_AFTER, sortMarks, subnetRange,
+} from './steps'
 import { parseIPv4, subnet } from './subnet'
 
 export type SessionKind = 'lesson' | 'review' | 'placement' | 'showcase'
@@ -20,6 +23,12 @@ export const SHOWCASE: { type: string; label: string }[] = [
   { type: 'sort', label: 'Reihenfolge' },
   { type: 'match', label: 'Zuordnen' },
   { type: 'subnet', label: 'Subnetz-Rechner' },
+  { type: 'fill', label: 'Code-Lücke' },
+  { type: 'bugline', label: 'Fehler finden' },
+  { type: 'stepper', label: 'Schritt für Schritt' },
+  { type: 'gitgraph', label: 'Git-Graph' },
+  { type: 'sequence', label: 'Ablaufdiagramm' },
+  { type: 'estimate', label: 'Schätzen' },
   { type: 'quiz', label: 'Abfrage' },
 ]
 export interface ShowcaseItem { type: string; label: string; section: string; lesson: number }
@@ -41,7 +50,10 @@ export function showcaseItems(C: Content): { item: ShowcaseItem; step: Step }[] 
             case 'explore.doubling': step = { t: 'doubling', p: st }; break
             case 'name': step = { t: 'name', p: st }; break
             case 'topology': if ((st.nodes ?? []).length > 0) step = { t: 'topology', p: st }; break
-            case 'sort': case 'match': case 'subnet': case 'trace': if (playable(st)) step = { t: st.type, p: st }; break
+            case 'sort': case 'match': case 'subnet': case 'trace':
+            case 'fill': case 'bugline': case 'stepper': case 'gitgraph': case 'sequence': case 'estimate':
+              if (playable(st)) step = { t: st.type, p: st }
+              break
             case 'quiz': {
               const id = (st.atoms ?? []).find((a) => (C.atoms[a]?.qs.length ?? 0) > 0)
               if (id) step = { t: 'q', atom: id, v: 0, review: false, retry: false }
@@ -67,11 +79,17 @@ export type Step =
   | { t: 'match'; p: LessonStep }        // zuordnen
   | { t: 'subnet'; p: LessonStep }       // Subnetz-Rechner, optional mit Frage
   | { t: 'trace'; p: LessonStep }        // einem Paket durch den Netzplan folgen
+  | { t: NewStepType; p: LessonStep }    // ab 0.7.0: Code-Lücke, Fehlerzeile, Schritt für Schritt, Git-Graph, Ablauf, Schätzen
   | { t: 'predict'; q: Question }        // Vorhersage, wird nicht geplant
   | { t: 'q'; atom: string; v: number; review: boolean; retry: boolean }
   | { t: 'cp'; i: number }               // Kurs-Einstufung, Frage i
 
-const EXPLORE = new Set<Step['t']>(['cardSearch', 'doubling', 'name', 'predict', 'topology', 'sort', 'match', 'subnet', 'trace'])
+/** Schritttypen ab App 0.7.0; nach SOLUTION_AFTER Fehlversuchen gibt es „Lösung zeigen“ */
+export type NewStepType = 'fill' | 'bugline' | 'stepper' | 'gitgraph' | 'sequence' | 'estimate'
+export const NEW_STEP_TYPES: readonly NewStepType[] = ['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate']
+const isNew = (s: Step): s is { t: NewStepType; p: LessonStep } => (NEW_STEP_TYPES as readonly string[]).includes(s.t)
+
+const EXPLORE = new Set<Step['t']>(['cardSearch', 'doubling', 'name', 'predict', 'topology', 'sort', 'match', 'subnet', 'trace', ...NEW_STEP_TYPES])
 export const isExploreOrPredict = (s: Step) => EXPLORE.has(s.t)
 export const isCheck = (s: Step) => s.t === 'check'
 
@@ -146,6 +164,34 @@ export class SessionModel {
   /** Zuletzt falsch angetipptes Gerät (für den Hinweis) */
   hopWrong: string | null = null
 
+  // Schritte ab 0.7.0: falsche Versuche (stepper: im aktuellen Frame), gelöst, Lösung gezeigt
+  fails = 0
+  solved = false
+  revealed = false
+  // fill: eingesetzte Texte je Lücke, gewählte Lücke, Ergebnis des letzten Prüfens (nur geprüfte Lücken)
+  fillVals: Record<string, string | null> = {}
+  fillSel: string | null = null
+  fillMarks: Record<string, boolean> | null = null
+  // bugline: gewählte Zeile, als falsch geprüfte Zeilen (zuletzt geprüfte am Ende)
+  bugSel: number | null = null
+  bugWrong: number[] = []
+  // stepper: aktueller Frame, beantwortete Frames, falsch gewählte Optionen im aktuellen Frame
+  frame = 0
+  frameAnswered = new Set<number>()
+  frameWrong: string[] = []
+  // gitgraph: Reihenfolge der Optionen, gewählte, als falsch geprüfte; ohne Optionen: ausgeführt
+  gitOrder: string[] = []
+  gitPick: string | null = null
+  gitWrong: string[] = []
+  // sequence: Vorrat (gemischt, feste Reihenfolge), platzierte nicht fixe Nachrichten in Reihenfolge, Hinweis
+  seqPool: string[] = []
+  seqPlaced: string[] = []
+  /** Nach falschem Prüfen: so viele Nachrichten stimmten von oben (null = kein Hinweis) */
+  seqGood: number | null = null
+  // estimate
+  estValue = 0
+  estResult: 'high' | 'low' | null = null
+
   // Ergebnis
   finished = false
   streakResult: StreakResult | null = null
@@ -191,6 +237,7 @@ export class SessionModel {
             case 'name': this.steps.push({ t: 'name', p: st }); return
             case 'topology': if ((st.nodes ?? []).length > 0) this.steps.push({ t: 'topology', p: st }); return
             case 'sort': case 'match': case 'subnet': case 'trace':
+            case 'fill': case 'bugline': case 'stepper': case 'gitgraph': case 'sequence': case 'estimate':
               if (playable(st)) this.steps.push({ t: st.type, p: st })
               return
             case 'predict': if (st.question) this.steps.push({ t: 'predict', q: st.question }); return
@@ -274,6 +321,27 @@ export class SessionModel {
       case 'trace': this.hop = 0; this.hopAnswered = false; this.hopWrong = null; break
       default: break
     }
+    if (isNew(st)) this.initNew(st.p)
+  }
+
+  private initNew(p: LessonStep) {
+    this.fails = 0; this.solved = false; this.revealed = false
+    if (p.fill) {
+      this.fillVals = Object.fromEntries(p.fill.blanks.map((b) => [b.id, null]))
+      this.fillSel = fillIds(p.fill.code)[0] ?? null; this.fillMarks = null
+    }
+    this.bugSel = null; this.bugWrong = []
+    this.frame = 0; this.frameAnswered = new Set(); this.frameWrong = []
+    if (p.gitgraph) {
+      this.gitOrder = this.shuffled((p.gitgraph.options ?? []).map((o) => o.id))
+      this.gitPick = null; this.gitWrong = []
+    }
+    if (p.sequence) {
+      const q = p.sequence
+      this.seqPool = shuffleAway(q.messages.map((m) => m.id).filter((id) => !q.fixed.includes(id)), this.rng)
+      this.seqPlaced = []; this.seqGood = null
+    }
+    if (p.estimate) { this.estValue = estStart(p.estimate); this.estResult = null }
   }
 
   /** Höchstzahl Versuche beim Halbieren: ⌈log2(n + 1)⌉ */
@@ -520,6 +588,215 @@ export class SessionModel {
     this.changed()
   }
 
+  // MARK: Schritte ab 0.7.0
+
+  /** Falscher Versuch; ab SOLUTION_AFTER erscheint „Lösung zeigen“ */
+  private fail() { this.fails += 1 }
+  get canReveal(): boolean {
+    const c = this.current
+    if (!c || !isNew(c) || this.solved || this.fails < SOLUTION_AFTER) return false
+    return c.t !== 'stepper' || this.stepperAsking
+  }
+
+  /** Setzt die richtige Lösung ein; danach Erklärung und Weiter (stepper: nur den Wert dieses Frames) */
+  reveal() {
+    const c = this.current
+    if (!c || !isNew(c) || !this.canReveal) return
+    const p = c.p
+    switch (c.t) {
+      case 'fill':
+        this.fillVals = Object.fromEntries((p.fill?.blanks ?? []).map((b) => [b.id, b.answer]))
+        this.fillMarks = fillMarks(p, this.fillVals); this.fillSel = null
+        break
+      case 'bugline': this.bugSel = p.bugline?.answer ?? null; break
+      case 'stepper':
+        this.frameAnswered = new Set([...this.frameAnswered, this.frame]); this.frameWrong = []; this.fails = 0
+        this.revealed = true
+        this.changed()
+        return
+      case 'gitgraph': this.gitPick = p.gitgraph?.answer ?? null; break
+      case 'sequence': {
+        const q = p.sequence!
+        this.seqPlaced = q.messages.map((m) => m.id).filter((id) => !q.fixed.includes(id)); this.seqGood = null
+        break
+      }
+      case 'estimate': this.estValue = p.estimate!.answer; this.estResult = null; break
+    }
+    this.solved = true; this.revealed = true
+    this.changed()
+  }
+
+  // fill
+  /** Lücke antippen: wählen; die gewählte gefüllte nochmals antippen leert sie */
+  tapBlank(id: string) {
+    if (this.solved || this.fillMarks?.[id] === true) return
+    if (this.fillSel === id && this.fillVals[id] !== null) this.fillVals = { ...this.fillVals, [id]: null }
+    else this.fillSel = id
+    this.changed()
+  }
+  /** Kachel antippen: füllt die gewählte Lücke (sonst die erste leere), Auswahl springt zur nächsten leeren */
+  tapTile(p: LessonStep, text: string) {
+    if (this.solved || !p.fill) return
+    const order = fillIds(p.fill.code).filter((id) => this.fillMarks?.[id] !== true)
+    const target = this.fillSel ?? order.find((id) => this.fillVals[id] === null)
+    if (target === undefined) return
+    this.fillVals = { ...this.fillVals, [target]: text }
+    const from = order.indexOf(target)
+    const rest = [...order.slice(from + 1), ...order.slice(0, from)]
+    this.fillSel = rest.find((id) => this.fillVals[id] === null) ?? null
+    this.changed()
+  }
+  /** Gewählte Lücke leeren (Tastatur) */
+  clearBlank() {
+    if (this.solved || this.fillSel === null || this.fillVals[this.fillSel] === null) return
+    this.fillVals = { ...this.fillVals, [this.fillSel]: null }
+    this.changed()
+  }
+  /** Auswahl auf die vorige/nächste Lücke (Tastatur) */
+  moveBlank(p: LessonStep, dir: 1 | -1) {
+    if (this.solved || !p.fill) return
+    const order = fillIds(p.fill.code).filter((id) => this.fillMarks?.[id] !== true)
+    if (order.length === 0) return
+    const i = this.fillSel === null ? (dir > 0 ? -1 : order.length) : order.indexOf(this.fillSel)
+    this.fillSel = order[(i + dir + order.length) % order.length]!
+    this.changed()
+  }
+  get fillComplete(): boolean { return Object.values(this.fillVals).every((v) => v !== null) }
+  /** Prüfen: richtige Lücken bleiben (✓), falsche werden geleert (✗) */
+  checkFill(p: LessonStep) {
+    if (this.solved || !this.fillComplete || !p.fill) return
+    const marks = fillMarks(p, this.fillVals)
+    this.fillMarks = marks
+    this.solved = Object.values(marks).every(Boolean)
+    if (!this.solved) {
+      this.fail()
+      const next = { ...this.fillVals }
+      for (const [id, ok] of Object.entries(marks)) if (!ok) next[id] = null
+      this.fillVals = next
+      this.fillSel = fillIds(p.fill.code).find((id) => !marks[id]) ?? null
+    } else this.fillSel = null
+    this.changed()
+  }
+
+  // bugline
+  selectLine(n: number) {
+    if (this.solved) return
+    this.bugSel = this.bugSel === n ? null : n
+    this.changed()
+  }
+  /** Auswahl um eine Zeile verschieben (Tastatur) */
+  moveLine(p: LessonStep, dir: 1 | -1) {
+    if (this.solved || !p.bugline) return
+    const n = codeLines(p.bugline.code).length
+    this.bugSel = this.bugSel === null ? (dir > 0 ? 1 : n) : Math.max(1, Math.min(n, this.bugSel + dir))
+    this.changed()
+  }
+  checkLine(p: LessonStep) {
+    if (this.solved || this.bugSel === null || !p.bugline) return
+    if (this.bugSel === p.bugline.answer) this.solved = true
+    else { this.fail(); this.bugWrong = [...this.bugWrong.filter((x) => x !== this.bugSel), this.bugSel]; this.bugSel = null }
+    this.changed()
+  }
+
+  // stepper
+  /** Der aktuelle Frame fragt nach einem Wert, der noch nicht beantwortet ist */
+  get stepperAsking(): boolean {
+    const c = this.current
+    return c?.t === 'stepper' && c.p.stepper?.frames[this.frame]?.ask !== undefined && !this.frameAnswered.has(this.frame)
+  }
+  stepperDone(p: LessonStep): boolean { return this.frame >= (p.stepper?.frames.length ?? 0) - 1 && !this.stepperAsking }
+  pickValue(p: LessonStep, option: string) {
+    const ask = p.stepper?.frames[this.frame]?.ask
+    if (!ask || !this.stepperAsking || this.frameWrong.includes(option)) return
+    if (option === ask.answer) { this.frameAnswered = new Set([...this.frameAnswered, this.frame]); this.frameWrong = [] }
+    else { this.fail(); this.frameWrong = [...this.frameWrong, option] }
+    this.changed()
+  }
+  /** Frame wechseln: vor nur ohne offene Frage, zurück immer */
+  goFrame(p: LessonStep, dir: 1 | -1) {
+    const n = p.stepper?.frames.length ?? 0
+    if (dir > 0 && (this.stepperAsking || this.frame >= n - 1)) return
+    if (dir < 0 && this.frame <= 0) return
+    this.frame += dir; this.frameWrong = []; this.fails = 0; this.revealed = false
+    this.changed()
+  }
+
+  // gitgraph
+  pickGraph(id: string) {
+    if (this.solved || this.gitWrong.includes(id)) return
+    this.gitPick = this.gitPick === id ? null : id
+    this.changed()
+  }
+  checkGraph(p: LessonStep) {
+    if (this.solved || this.gitPick === null || !p.gitgraph) return
+    if (this.gitPick === p.gitgraph.answer) this.solved = true
+    else { this.fail(); this.gitWrong = [...this.gitWrong, this.gitPick]; this.gitPick = null }
+    this.changed()
+  }
+  /** Ohne Optionen: `after` ersetzt `before` */
+  runGraph(p: LessonStep) {
+    if (this.solved || !p.gitgraph || p.gitgraph.options) return
+    this.solved = true
+    this.changed()
+  }
+
+  // sequence
+  seqSlots(p: LessonStep): (string | null)[] {
+    const q = p.sequence
+    return q ? seqSlots(q.messages.map((m) => m.id), q.fixed, this.seqPlaced) : []
+  }
+  /** Vorrat in seiner (gemischten) Reihenfolge, ohne Platzierte */
+  get seqAvailable(): string[] { return this.seqPool.filter((id) => !this.seqPlaced.includes(id)) }
+  /** Kachel antippen: auf den nächsten freien Platz */
+  placeMessage(id: string) {
+    if (this.solved || this.seqPlaced.includes(id) || !this.seqPool.includes(id)) return
+    this.seqPlaced = [...this.seqPlaced, id]; this.seqGood = null
+    this.changed()
+  }
+  /** Platzierte Nachricht antippen: zurück in den Vorrat, Nachfolgende rücken auf */
+  unplaceMessage(id: string) {
+    if (this.solved || !this.seqPlaced.includes(id)) return
+    this.seqPlaced = this.seqPlaced.filter((x) => x !== id); this.seqGood = null
+    this.changed()
+  }
+  get seqComplete(): boolean { return this.seqPool.length > 0 && this.seqPlaced.length === this.seqPool.length }
+  /** Prüfen: ab der ersten falschen Position gehen alle nicht fixen Nachrichten zurück */
+  checkSequence(p: LessonStep) {
+    const q = p.sequence
+    if (this.solved || !q || !this.seqComplete) return
+    const order = q.messages.map((m) => m.id)
+    const wrong = seqFirstWrong(this.seqSlots(p), order)
+    if (wrong < 0) { this.solved = true; this.seqGood = null }
+    else {
+      this.fail()
+      // nicht fixe Plätze vor der ersten falschen Stelle bleiben belegt
+      const keep = order.slice(0, wrong).filter((id) => !q.fixed.includes(id)).length
+      this.seqPlaced = this.seqPlaced.slice(0, keep)
+      this.seqGood = wrong
+    }
+    this.changed()
+  }
+
+  // estimate
+  setEstimate(p: LessonStep, v: number) {
+    if (this.solved || !p.estimate) return
+    const n = estSnap(p.estimate, v)
+    if (n === this.estValue) return
+    this.estValue = n; this.estResult = null
+    this.changed()
+  }
+  /** Regler 0…1 */
+  setEstimatePos(p: LessonStep, t: number) { if (p.estimate) this.setEstimate(p, estFromPos(p.estimate, t)) }
+  nudgeEstimate(p: LessonStep, dir: 1 | -1) { if (p.estimate) this.setEstimate(p, estNudge(p.estimate, this.estValue, dir)) }
+  checkEstimate(p: LessonStep) {
+    // Ohne Verschieben zählt ein erneutes Prüfen nicht als weiterer Versuch
+    if (this.solved || !p.estimate || this.estResult !== null) return
+    const v = estVerdict(p.estimate, this.estValue)
+    if (v === 'ok') { this.solved = true; this.estResult = null }
+    else { this.fail(); this.estResult = v }
+    this.changed()
+  }
+
   doubleN() { this.dn = this.dn * 2 + 1; this.presses += 1; this.lastOpDouble = true; this.changed() }
   jumpMillion() { this.dn = (1 << 20) - 1; this.presses += 1; this.lastOpDouble = false; this.changed() }
 
@@ -533,6 +810,8 @@ export class SessionModel {
       case 'match': return this.matchSolved
       case 'subnet': return c.p.subnetAsk ? this.subnetSolved : this.subnetMoved
       case 'trace': return this.traceDone(c.p)
+      case 'stepper': return this.stepperDone(c.p)
+      case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate': return this.solved
       default: return true
     }
   }

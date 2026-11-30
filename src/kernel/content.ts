@@ -81,6 +81,34 @@ export interface SubnetAsk { prompt: string; prefix: number; explain?: string }
 /** Station im Schritt „trace“; `ask` verlangt vor dem Weitergehen das richtige Gerät */
 export interface TraceHop { at: string; text: string; ask?: TopoAsk }
 
+// Schritte ab App 0.7.0 (fill, bugline, stepper, gitgraph, sequence, estimate). Felder, deren Form sich je Typ
+// unterscheidet (`code`, `answer`, `options` …), liegen in einem eigenen Objekt pro Typ.
+
+/** Lücke `{{id}}` im Schritt „fill“ */
+export interface FillBlank { id: string; answer: string; hint?: string }
+export interface FillSpec { code: string; blanks: FillBlank[]; tiles: string[] }
+/** Schritt „bugline“: `answer` ist die fehlerhafte Zeile (1-basiert), `notes` je Zeilennummer */
+export interface BuglineSpec { code: string; answer: number; notes?: Record<string, string>; fix?: string }
+/** Frage in einem Frame des Schritts „stepper“ */
+export interface StepperAsk { var: string; options: string[]; answer: string; why?: string }
+export interface StepperFrame { line?: number; values: Record<string, string>; text?: string; stack?: string[]; ask?: StepperAsk }
+export interface StepperSpec { code?: string; vars: string[]; frames: StepperFrame[] }
+/** Commit im Schritt „gitgraph“; `lane` ist der Name der Spur */
+export interface GitCommit { id: string; lane: string; parents: string[]; msg?: string }
+export interface GitGraph { commits: GitCommit[]; refs: Record<string, string>; head: string }
+export interface GitOption { id: string; graph: GitGraph; why?: string }
+/** Schritt „gitgraph“: mit `options` eine Vorhersage, sonst „Ausführen“ von `before` nach `after` */
+export interface GitgraphSpec { before: GitGraph; after?: GitGraph; commands: string[]; options?: GitOption[]; answer?: string }
+export interface SeqActor { id: string; label: string }
+export interface SeqMessage { id: string; from: string; to: string; text: string }
+/** Schritt „sequence“: `messages` in richtiger Reihenfolge, `fixed` stehen von Anfang an */
+export interface SequenceSpec { actors: SeqActor[]; messages: SeqMessage[]; fixed: string[] }
+/** Schritt „estimate“: Regler zwischen `min` und `max` */
+export interface EstimateSpec {
+  prompt: string; min: number; max: number; scale: 'lin' | 'log'; unit?: string; answer: number
+  tolerance: { abs?: number; factor?: number }; start?: number; step?: number; decimals?: number
+}
+
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 export interface LessonStep {
   type: string
@@ -112,9 +140,18 @@ export interface LessonStep {
   subnetAsk?: SubnetAsk
   /** trace: Stationen des Pakets im Netzplan aus `nodes`/`links` */
   hops?: TraceHop[]
+  /** Sprache des Codes (nur Etikett): fill, bugline, stepper */
+  lang?: string
+  fill?: FillSpec
+  bugline?: BuglineSpec
+  stepper?: StepperSpec
+  gitgraph?: GitgraphSpec
+  sequence?: SequenceSpec
+  estimate?: EstimateSpec
 }
 
-export const knownStepTypes = new Set(['check', 'explore.cardSearch', 'explore.doubling', 'predict', 'name', 'quiz', 'topology', 'sort', 'match', 'subnet', 'trace'])
+export const knownStepTypes = new Set(['check', 'explore.cardSearch', 'explore.doubling', 'predict', 'name', 'quiz', 'topology', 'sort', 'match', 'subnet', 'trace',
+  'fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate'])
 
 export interface Lesson {
   t?: string
@@ -298,9 +335,91 @@ function decodeTopoAsk(v: unknown, at: string): TopoAsk {
   return clean({ prompt: str(a, 'prompt', at), answer: str(a, 'answer', at), explain: optStr(a, 'explain', at) })
 }
 
+function optNum(o: Obj, k: string, at: string): number | undefined {
+  return o[k] === undefined || o[k] === null ? undefined : num(o, k, at)
+}
+
+function decodeGraph(v: unknown, at: string): GitGraph {
+  const g = obj(v, at)
+  return {
+    commits: arr(g, 'commits', at, (x, a) => {
+      const c = obj(x, a)
+      return clean({ id: str(c, 'id', a), lane: str(c, 'lane', a), parents: optArr(c, 'parents', a, strItem) ?? [], msg: optStr(c, 'msg', a) })
+    }),
+    refs: optStrMap(g, 'refs', at) ?? {},
+    head: str(g, 'head', at),
+  }
+}
+
+/** Typeigene Felder der Schritte ab 0.7.0 */
+function decodeNew(o: Obj, type: string, at: string): Partial<LessonStep> {
+  switch (type) {
+    case 'fill': return {
+      fill: {
+        code: str(o, 'code', at),
+        blanks: arr(o, 'blanks', at, (x, a) => { const b = obj(x, a); return clean({ id: str(b, 'id', a), answer: str(b, 'answer', a), hint: optStr(b, 'hint', a) }) }),
+        tiles: arr(o, 'tiles', at, strItem),
+      },
+    }
+    case 'bugline': return {
+      bugline: clean({ code: str(o, 'code', at), answer: int(o, 'answer', at), notes: optStrMap(o, 'notes', at), fix: optStr(o, 'fix', at) }),
+    }
+    case 'stepper': return {
+      stepper: clean({
+        code: optStr(o, 'code', at),
+        vars: arr(o, 'vars', at, strItem),
+        frames: arr(o, 'frames', at, (x, a) => {
+          const f = obj(x, a)
+          const ask = f.ask === undefined || f.ask === null ? undefined : (() => {
+            const q = obj(f.ask, `${a}.ask`), w = `${a}.ask`
+            return clean({ var: str(q, 'var', w), options: arr(q, 'options', w, strItem), answer: str(q, 'answer', w), why: optStr(q, 'why', w) })
+          })()
+          return clean({ line: optInt(f, 'line', a), values: strMap(f.values, `${a}.values`), text: optStr(f, 'text', a), stack: optArr(f, 'stack', a, strItem), ask })
+        }),
+      }),
+    }
+    case 'gitgraph': return {
+      gitgraph: clean({
+        before: decodeGraph(o.before, `${at}.before`),
+        after: o.after === undefined || o.after === null ? undefined : decodeGraph(o.after, `${at}.after`),
+        commands: arr(o, 'commands', at, strItem),
+        options: optArr(o, 'options', at, (x, a) => { const p = obj(x, a); return clean({ id: str(p, 'id', a), graph: decodeGraph(p.graph, `${a}.graph`), why: optStr(p, 'why', a) }) }),
+        answer: optStr(o, 'answer', at),
+      }),
+    }
+    case 'sequence': return {
+      sequence: {
+        actors: arr(o, 'actors', at, (x, a) => { const p = obj(x, a); return { id: str(p, 'id', a), label: str(p, 'label', a) } }),
+        messages: arr(o, 'messages', at, (x, a) => { const m = obj(x, a); return { id: str(m, 'id', a), from: str(m, 'from', a), to: str(m, 'to', a), text: str(m, 'text', a) } }),
+        fixed: optArr(o, 'fixed', at, strItem) ?? [],
+      },
+    }
+    case 'estimate': {
+      const t = obj(o.tolerance, `${at}.tolerance`), w = `${at}.tolerance`
+      const sc = optStr(o, 'scale', at) ?? 'lin'
+      if (sc !== 'lin' && sc !== 'log') throw new DecodeError(`${at}.scale: unbekannt (${sc})`)
+      const scale: 'lin' | 'log' = sc
+      return {
+        estimate: clean({
+          prompt: str(o, 'prompt', at), min: num(o, 'min', at), max: num(o, 'max', at), scale, unit: optStr(o, 'unit', at),
+          answer: num(o, 'answer', at), tolerance: clean({ abs: optNum(t, 'abs', w), factor: optNum(t, 'factor', w) }),
+          start: optNum(o, 'start', at), step: optNum(o, 'step', at), decimals: optInt(o, 'decimals', at),
+        }),
+      }
+    }
+    default: return {}
+  }
+}
+
+const NEW_TYPES = new Set(['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate'])
+
 function decodeStep(v: unknown, at: string): LessonStep {
   const o = obj(v, at)
   const type = str(o, 'type', at)
+  // Ab 0.7.0 eigene Felder; die allgemeinen Felder (min, max, start als Ganzzahl …) gelten dort nicht
+  if (NEW_TYPES.has(type)) {
+    return clean({ type, title: optStr(o, 'title', at), lead: optStr(o, 'lead', at), note: optStr(o, 'note', at), explain: optStr(o, 'explain', at), lang: optStr(o, 'lang', at), ...decodeNew(o, type, at) })
+  }
   // `items` und `ask` haben je nach Typ eine andere Form
   const hasAsk = o.ask !== undefined && o.ask !== null
   const ask = hasAsk && type !== 'subnet' ? decodeTopoAsk(o.ask, `${at}.ask`) : undefined
