@@ -10,7 +10,7 @@ Lesbarkeit wie in der iOS-App (packetloss-app #14): größere Schrift, ruhigere 
 
 ### Geändert
 - Schriftskala wie iOS: 30/22/17/17/15/13 px (Seitentitel, Überschrift, Zeilentitel, Fließtext, Zweitrangiges, Metadaten), Mono je Stufe etwas kleiner, nichts Lesbares unter 13 px. Ausnahme sind Beschriftungen in Zeichnungen mit fester Geometrie (Netzplan, Subnetz-Bits, Paket-Lineal, Git-Graph im Schritt).
-- Alle Größen in rem: Die Seite wächst mit der Schriftgröße des Browsers und mit dem Zoom. Bei großer Schrift brechen die Zeilen im Git-Graphen um statt abgeschnitten zu werden, und in Lektionen scrollt die Rückmeldung mit dem Inhalt, statt ihn als fester Fuß zu verdecken.
+- Alle Größen in rem: Die Seite wächst mit der Schriftgröße des Browsers und mit dem Zoom. Bei großer Schrift brechen die Zeilen im Git-Graphen um statt abgeschnitten zu werden, und in Lektionen scrollt die Rückmeldung mit dem Inhalt, statt ihn als fester Fuß zu verdecken. Passen die Tab-Beschriftungen am Handy nicht mehr in eine Zeile, zeigt die Tab-Leiste nur Symbole (Name bleibt für Screenreader und als Tooltip), wie unter Android. Überschriften trennen nicht automatisch; ein Wort, das nicht in die Zeile passt, bricht nur als letzter Ausweg um. Die drei Kennzahlen im Gedächtnis stehen bei großer Schrift untereinander.
 - Überschriften in Normalschreibung und Sans statt Mono-Kleinschrift, ohne Linie darunter; mehr Abstand zwischen den Bereichen. Texte im Satzanfang groß („Wiederholung · O-Klassen“ statt „wiederholung · o-klassen“).
 - Text mindestens in `--muted` (Kontrast ab 4,5:1 hell und dunkel), `--faint` nur noch für Linien, Punkte und Deaktiviertes.
 - Tippflächen mindestens 44 px: Knöpfe, Links, Chips, Auswahl-Pills, Schließen, Pfeile, Tabs.
