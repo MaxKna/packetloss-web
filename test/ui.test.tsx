@@ -796,4 +796,136 @@ describe('Oberfläche', () => {
     click(byText('.tabbar button', 'Heute'))
     expect(el.textContent).toContain(`neu heute ${E.newToday} · demo`)
   })
+
+  describe('Ziehen mit Pointer-Events (Finger, Maus)', () => {
+    const pe = (type: string, x: number, y: number, pointerType = 'touch') =>
+      new PointerEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, pointerId: 7, pointerType, isPrimary: true, button: 0 })
+    /** happy-dom rechnet kein Layout: jedes Ablageziel bekommt ein eigenes Rechteck, Ziel j liegt bei y = j·100 … j·100+50 */
+    const layout = () => {
+      const ts = [...document.querySelectorAll<HTMLElement>('[data-drop]')]
+      ts.forEach((t, j) => { t.getBoundingClientRect = () => ({ left: 0, right: 500, top: j * 100, bottom: j * 100 + 50, x: 0, y: j * 100, width: 500, height: 50, toJSON: () => ({}) }) })
+      return ts
+    }
+    const at = (target: Element) => 100 * layout().indexOf(target as HTMLElement) + 25
+    /** Zieht `src` auf `target` (null: ins Leere) und prüft unterwegs die Markierungen */
+    function drag(src: Element, target: (() => Element) | null, pointerType = 'touch') {
+      act(() => { src.dispatchEvent(pe('pointerdown', 1000, 1000, pointerType)) })
+      act(() => { src.dispatchEvent(pe('pointermove', 1000, 1004, pointerType)) }) // unter der Schwelle: noch Tippen
+      expect(src.classList.contains('lifted')).toBe(false)
+      act(() => { src.dispatchEvent(pe('pointermove', 1000, 1012, pointerType)) })
+      expect(src.classList.contains('lifted')).toBe(true)
+      const t = target?.()
+      const y = t ? at(t) : 5000
+      act(() => { src.dispatchEvent(pe('pointermove', 250, y, pointerType)) })
+      if (t) { expect(t.classList.contains('dropover')).toBe(true); expect(document.querySelectorAll('.dropok').length).toBeGreaterThan(0) }
+      act(() => { src.dispatchEvent(pe('pointerup', 250, y, pointerType)) })
+      expect(document.querySelector('.lifted, .dropok')).toBeNull()
+      expect((src as HTMLElement).style.transform).toBe('')
+    }
+    const setup = async (type: string) => {
+      const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.8.0'))
+      const E = new Engine(C, new MemoryKV())
+      mount(E)
+      act(() => E.startShowcase(type))
+      const S = E.session!
+      return { S, p: (S.current as { p: LessonStep }).p }
+    }
+
+    it('buckets: Kacheln in die Eimer ziehen, zurück in den Vorrat, ins Leere ändert nichts', async () => {
+      const { S, p } = await setup('buckets')
+      const b = p.buckets!
+      const bucket = (bid: string) => () => document.querySelectorAll('.bucket')[b.buckets.findIndex((x) => x.id === bid)]!
+      const tile = (id: string) => byText('.bktile', b.items.find((x) => x.id === id)!.text)!
+      const first = b.items[0]!
+      // ins Leere: nichts passiert; Esc bricht ab, ohne die Session zu verlassen
+      drag(tile(first.id), null)
+      expect(S.bkPlace).toEqual({})
+      act(() => { tile(first.id).dispatchEvent(pe('pointerdown', 0, 0)) })
+      act(() => { tile(first.id).dispatchEvent(pe('pointermove', 0, 20)) })
+      key('Escape')
+      expect(document.querySelector('.lifted')).toBeNull()
+      expect(document.querySelector('.session')).not.toBeNull()
+      // falscher Eimer, dann zurück in den Vorrat (erscheint beim Ziehen auch, wenn er leer wäre)
+      const other = b.buckets.find((x) => x.id !== first.bucket)!.id
+      drag(tile(first.id), bucket(other))
+      expect(S.bkPlace[first.id]).toBe(other)
+      drag(tile(first.id), () => document.querySelector('.bkpool')!)
+      expect(S.bkPlace[first.id]).toBeUndefined()
+      // alles richtig hineinziehen (eine per Maus), prüfen
+      for (const [i, it] of b.items.entries()) drag(tile(it.id), bucket(it.bucket), i === 0 ? 'mouse' : 'touch')
+      expect(S.bkAvailable).toEqual([])
+      key('Enter')
+      expect(S.solved).toBe(true)
+      expect(S.fails).toBe(0)
+      // gelöst: nichts mehr ziehbar
+      expect(document.querySelector('.dnd')).toBeNull()
+    })
+
+    it('buckets: kurzes Tippen bleibt Tippen', async () => {
+      const { S, p } = await setup('buckets')
+      const it0 = p.buckets!.items[0]!
+      const t = byText('.bkpool .bktile', it0.text)!
+      act(() => { t.dispatchEvent(pe('pointerdown', 10, 10)) })
+      act(() => { t.dispatchEvent(pe('pointermove', 13, 12)) })
+      act(() => { t.dispatchEvent(pe('pointerup', 13, 12)) })
+      click(t)
+      expect(S.bkSel).toBe(it0.id)
+      expect(S.bkPlace).toEqual({})
+    })
+
+    it('sort: Einträge an ihren Platz ziehen', async () => {
+      const { S, p } = await setup('sort')
+      const want = p.sortItems!.map((x) => x.id)
+      expect(S.sortOrder).not.toEqual(want)
+      const li = (id: string) => document.querySelector(`.sortmain[data-id="${id}"]`)!.closest('li')!
+      for (const [t, id] of want.entries()) {
+        if (S.sortOrder[t] !== id) drag(li(id), () => li(S.sortOrder[t]!))
+      }
+      expect(S.sortOrder).toEqual(want)
+      key('Enter')
+      expect(S.sortSolved).toBe(true)
+      expect(document.querySelector('.sortitem.dnd')).toBeNull()
+    })
+
+    it('sequence, fill und match: per Ziehen lösen', async () => {
+      {
+        const { S, p } = await setup('sequence')
+        const q = p.sequence!
+        const free = q.messages.filter((m) => !q.fixed.includes(m.id))
+        // erst eine falsche auf Platz, dann über sie die richtige: die verdrängte geht zurück
+        const slot = (i: number) => () => document.querySelectorAll('.seqbody .seqrow')[i]!
+        const tile = (id: string) => byText('.seqtile', q.messages.find((m) => m.id === id)!.text)!
+        const order = q.messages.map((m) => m.id)
+        const firstFree = order.findIndex((id) => !q.fixed.includes(id))
+        drag(tile(free[1]!.id), slot(firstFree))
+        drag(tile(free[0]!.id), slot(firstFree))
+        expect(S.seqSlots(p)[firstFree]).toBe(free[0]!.id)
+        expect(S.seqAvailable).toContain(free[1]!.id)
+        for (const m of free.slice(1)) drag(tile(m.id), slot(order.indexOf(m.id)))
+        expect(S.seqSlots(p)).toEqual(order)
+        key('Enter')
+        expect(S.solved).toBe(true)
+      }
+      {
+        const { S, p } = await setup('fill')
+        const f = p.fill!
+        const token = (t: string) => [...document.querySelectorAll('.token')].find((e) => e.textContent?.endsWith(t))!
+        for (const [i, id] of fillIds(f.code).entries()) {
+          drag(token(f.blanks.find((b) => b.id === id)!.answer), () => document.querySelectorAll('.blankbox')[i]!)
+        }
+        key('Enter')
+        expect(S.solved).toBe(true)
+      }
+      {
+        const { S, p } = await setup('match')
+        const right = (id: string) => byText('.matchcol:last-child .mitem', p.pairs!.find((x) => x.id === id)!.right)!
+        const left = (id: string) => byText('.matchcol:first-child .mitem', p.pairs!.find((x) => x.id === id)!.left)!
+        for (const pr of p.pairs!) drag(right(pr.id), () => left(pr.id))
+        expect(S.matchComplete).toBe(true)
+        key('Enter')
+        expect(S.matchSolved).toBe(true)
+      }
+    })
+  })
 })
+
