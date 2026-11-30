@@ -4,15 +4,17 @@ import { Engine } from '../kernel/engine'
 import { useE } from './ctx'
 import { Icon, Wordmark } from './bits'
 
-/** Kopfzeile wie im Prototyp: packet loss▌ · Streak · Tagesziel. Ab 900 px übernimmt die Seitenleiste. */
+/** Kopfzeile wie im Prototyp: packet loss▌ · Streak · Tagesziel. Ab 900 px übernimmt die Seitenleiste.
+ *  Das Debug-Menü erscheint nur im Demo-Modus. */
 export function TopBar({ showDebug = true }: { showDebug?: boolean }) {
+  const E = useE()
   return (
     <header class="topbar">
       <div class="column">
         <span class="row" aria-label="Packet Loss" role="img"><Wordmark size={15} /><span class="cursor" /></span>
         <div class="stats">
           <Stats />
-          {showDebug && <DebugMenu />}
+          {showDebug && E.prefs.demo && <DebugMenu />}
         </div>
       </div>
     </header>
@@ -26,7 +28,7 @@ export function Stats() {
   return (
     <>
       <span class="row" style={{ gap: '4px', color: st > 0 ? 'var(--warn)' : 'var(--muted)' }} aria-label={`Streak ${st} Tage`}>
-        <span style={{ width: '13px', height: '13px', display: 'inline-flex' }}>{Icon.flame()}</span>
+        <span style={{ width: '1em', height: '1em', display: 'inline-flex' }}>{Icon.flame()}</span>
         <b style={{ fontWeight: 600, color: st > 0 ? 'var(--warn)' : 'var(--ink)' }}>{st}</b>d
       </span>
       <span class="row nowrap" style={{ gap: '5px' }} aria-label={`Tagesziel: ${x} von ${goal} XP`}>

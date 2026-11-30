@@ -80,22 +80,91 @@ const byText = (sel: string, text: string) =>
   [...document.querySelectorAll(sel)].find((e) => e.textContent?.includes(text))
 
 describe('Oberfläche', () => {
+  it('Heute: Titel, Karte „Als Nächstes“, ab der vierten offenen Wiederholung zusammengefasst, Debug nur im Demo-Modus', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    const P = E.paths.find((p) => C.atomOrder.filter((a) => C.pathOfAtom(a) === p.id).length >= 4)!
+    const atoms = C.atomOrder.filter((a) => C.pathOfAtom(a) === P.id).slice(0, 5)
+    act(() => { for (const a of atoms) E.grade(a, false, false, 0, false); E.advanceDay() })
+    const el = mount(E)
+    expect(el.querySelector('h1')?.textContent).toBe('Heute')
+    expect(el.querySelector('.lead')?.textContent).toBe(`${atoms.length} Wiederholungen offen`)
+    const card = el.querySelector('.nextup')!
+    expect(card.textContent).toContain('Als Nächstes')
+    expect(card.textContent).toContain(`${atoms.length} Wiederholungen`)
+    expect(card.querySelectorAll('.btn').length).toBe(1)
+    // Drei Wiederholungen einzeln, der Rest in einer Zeile
+    const rows = [...el.querySelectorAll('.git .r')].map((r) => r.textContent ?? '')
+    expect(rows.filter((t) => t.includes('Wiederholung ·')).length).toBe(3)
+    const more = atoms.length - 3
+    expect(rows.some((t) => t.includes(more === 1 ? '1 weitere Wiederholung' : `${more} weitere Wiederholungen`))).toBe(true)
+    // Debug-Elemente nur im Demo-Modus
+    expect(el.querySelector('[aria-label="Debug"]')).toBeNull()
+    expect(el.textContent).not.toContain('Tag vorspulen')
+    act(() => E.setDemo(true))
+    expect(el.querySelector('[aria-label="Debug"]')).not.toBeNull()
+    expect(el.textContent).toContain('Tag vorspulen')
+    click(card.querySelector('.btn'))
+    expect(E.session?.kind).toBe('review')
+  })
+
+  it('Gedächtnis: drei Kennzahlen, Konzepte eingeklappt, Details nach Antippen, Kurve hinter „Wie funktioniert das?“', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    const sid = C.sectionOrder.find((s) => C.atomsOf(s).length > 0)!
+    const atoms = C.atomsOf(sid)
+    act(() => { E.state.courses[sid] = 'active'; E.grade(atoms[0]!, true, false, 0, false); E.advanceDay(); E.advanceDay() })
+    const el = mount(E, '#/gedaechtnis')
+    expect(el.querySelectorAll('.stat').length).toBe(3)
+    expect(el.querySelector('.stat')?.textContent).toBe('1Fällig heute')
+    expect(el.querySelectorAll('.atomrow').length).toBe(0)
+    const head = byText('.disc', C.section(sid).name)!
+    expect(head.textContent).toContain(atoms.length === 1 ? '1 Konzept' : `${atoms.length} Konzepte`)
+    expect(head.textContent).toContain('1 fällig')
+    click(head)
+    expect(el.querySelectorAll('.atomrow').length).toBe(1)
+    expect(el.querySelector('.atomrow')?.textContent).not.toContain('Stufe')
+    click(el.querySelector('.atomrow'))
+    expect(el.querySelector('.atomrow')?.textContent).toMatch(/Stufe \d von 6/)
+    expect(el.querySelector('.howto')).toBeNull()
+    click(byText('.disc', 'Wie funktioniert das?'))
+    expect(el.querySelector('.howto svg')).not.toBeNull()
+  })
+
+  it('Rückmeldung nach falscher Antwort: Antworttext ohne Code-Kasten, Überschriften in Normalschreibung', async () => {
+    const C = await load()
+    const E = new Engine(C, new MemoryKV())
+    mount(E)
+    const atom = C.atomOrder.find((a) => C.atoms[a]!.qs.length > 0 && C.atoms[a]!.qs.every((q) => q.type !== 'fill' && !q.mono))!
+    act(() => { E.grade(atom, true, false, 0, false); while (!E.isDue(atom)) E.advanceDay() })
+    act(() => E.startSession('review'))
+    const S = E.session!, q = S.question(S.current!)!
+    const wrong = S.perm.findIndex((i) => i !== Q.answerIndex(q))
+    click(document.querySelectorAll('.opt')[wrong])
+    click(byText('.foot .btn', 'Prüfen'))
+    const foot = document.querySelector('.foot.bad')!
+    expect(foot.querySelector('.verdict')?.textContent).toBe('✗ Nicht ganz')
+    expect(foot.textContent).toContain(`Richtig wäre: ${Q.rightText(q)}`)
+    expect(foot.querySelector('code')).toBeNull()
+    expect(foot.textContent).toContain('Kommt in dieser Session nochmal, anders gefragt.')
+  })
+
   it('rendert alle Tabs und eine Lektion über die Bedienung', async () => {
     const C = await load()
     const E = new Engine(C, new MemoryKV())
     for (const a of C.addons) E.setAddon(a.id, true)
     const el = mount(E)
-    expect(el.textContent).toContain('heute · git log --graph')
-    expect(el.textContent).toContain('Nichts fällig')
+    expect(el.querySelector('h1')?.textContent).toBe('Heute')
+    expect(el.textContent).toContain('Starte einen Abschnitt im Tab Kurse')
     click(byText('.tabbar button', 'Kurse'))
     expect(el.textContent).toContain('Lernpfade')
     click(document.querySelector('.tile'))
-    expect(el.textContent).toContain('pfad/')
+    expect(el.querySelector('h1')?.textContent).toBe(E.paths[0]!.name)
     // ersten Abschnitt mit spielbarer Lektion öffnen
     const P = E.paths[0]!
     const idx = P.sections.findIndex((s) => Sec.firstPlayable(C.section(s)) !== undefined)
     click(document.querySelectorAll('.secrow')[idx])
-    expect(el.textContent).toContain('voraussetzungen')
+    expect(el.textContent).toContain('Voraussetzungen')
     click(byText('.btn', 'Von vorn beginnen'))
     expect(E.session).not.toBeNull()
     expect(document.querySelector('.session')).not.toBeNull()
@@ -125,15 +194,15 @@ describe('Oberfläche', () => {
       click(next)
     }
     expect(E.session!.atEnd).toBe(true)
-    expect(el.ownerDocument.body.textContent).toContain('lektion abgeschlossen')
+    expect(el.ownerDocument.body.textContent).toContain('Lektion abgeschlossen')
     click(byText('.foot .btn', 'Zum Pfad'))
     expect(E.session).toBeNull()
     click(byText('.tabbar button', 'Heute'))
-    expect(el.textContent).toContain('laufend')
+    expect(el.textContent).toContain('Laufende Abschnitte')
     click(byText('.tabbar button', 'Gedächtnis'))
-    expect(el.textContent).toContain('konzepte in der wiederholung')
+    expect(el.textContent).toContain('In Wiederholung')
     click(byText('.tabbar button', 'Einstellungen'))
-    expect(el.textContent).toContain('sicherung')
+    expect(el.textContent).toContain('Sicherung')
     click(byText('.btn', 'Tag vorspulen'))
     expect(E.day).toBe(1)
   })
@@ -197,13 +266,13 @@ describe('Oberfläche', () => {
       act(() => E.startSection('placement', sid))
       const S = E.session!
       while (!S.atEnd) act(() => { S.select(0); S.cpAnswer(false) })
-      expect(document.body.textContent).toContain('einstufung abgeschlossen')
+      expect(document.body.textContent).toContain('Einstufung abgeschlossen')
       act(() => E.endSession())
     }
     const atom = C.atomOrder[0]!
     act(() => { E.grade(atom, false, false, 0, false); while (!E.isDue(atom)) E.advanceDay() })
     act(() => E.startSession('review'))
-    expect(document.body.textContent).toContain('wiederholung ·')
+    expect(document.body.textContent).toContain('Wiederholung ·')
     expect(document.querySelectorAll('.opt').length).toBeGreaterThan(1)
   })
 
@@ -225,17 +294,17 @@ describe('Oberfläche', () => {
 
     back()
     expect(E.coursesPath).toEqual([{ kind: 'path', id: P.id }])
-    expect(el.textContent).toContain(`pfad/${P.id}`)
+    expect(el.querySelector('h1')?.textContent).toBe(P.name)
     back()
     expect(E.coursesPath).toEqual([])
     expect(el.textContent).toContain('Lernpfade')
     back()
     expect(E.tab).toBe('today')
-    expect(el.textContent).toContain('heute · git log --graph')
+    expect(el.querySelector('h1')?.textContent).toBe('Heute')
     forward(); forward(); forward()
     expect(E.tab).toBe('courses')
     expect(location.hash).toBe(secHash)
-    expect(el.textContent).toContain('voraussetzungen')
+    expect(el.textContent).toContain('Voraussetzungen')
 
     // Session bekommt einen eigenen Eintrag; Zurück fragt nach
     click(byText('.btn', 'Von vorn beginnen'))
@@ -272,7 +341,7 @@ describe('Oberfläche', () => {
     let E = new Engine(C, new MemoryKV())
     let el = mount(E, `#/kurse/pfad/${P.id}`)
     expect(E.tab).toBe('courses')
-    expect(el.textContent).toContain(`pfad/${P.id}`)
+    expect(el.querySelector('h1')?.textContent).toBe(P.name)
     E = new Engine(C, new MemoryKV())
     el = mount(E, '#/kurse/pfad/gibt-es-nicht/session')
     expect(E.tab).toBe('courses')
@@ -282,7 +351,7 @@ describe('Oberfläche', () => {
     E = new Engine(C, new MemoryKV())
     el = mount(E, '#/quatsch')
     expect(E.tab).toBe('today')
-    expect(el.textContent).toContain('heute · git log --graph')
+    expect(el.querySelector('h1')?.textContent).toBe('Heute')
   })
 
   it('bedient eine Abfrage mit der Tastatur: 1–9 wählt, Enter prüft und geht weiter, Esc fragt nach', async () => {
@@ -320,7 +389,7 @@ describe('Oberfläche', () => {
     expect(S.sel).toBe(Q.answerIndex(q))
     key('Enter')
     expect(S.atEnd).toBe(true)
-    expect(document.body.textContent).toContain('wiederholung abgeschlossen')
+    expect(document.body.textContent).toContain('Wiederholung abgeschlossen')
     // Am Ende schließt Esc ohne Rückfrage
     key('Escape')
     expect(ask).toHaveBeenCalledTimes(1)
@@ -447,7 +516,7 @@ describe('Oberfläche', () => {
       key('Enter')
     }
     expect(S.atEnd).toBe(true)
-    expect(document.body.textContent).toContain('lektion abgeschlossen')
+    expect(document.body.textContent).toContain('Lektion abgeschlossen')
   })
 
   it('spielt die Beispiel-Lektion mit den Schritten ab 0.7.0 über Maus und Tastatur', async () => {
@@ -494,7 +563,7 @@ describe('Oberfläche', () => {
           expect(S.solved).toBe(false)
           click(reveal())
           expect(S.revealed).toBe(true)
-          expect(document.querySelector('.solved')?.textContent).toContain('lösung')
+          expect(document.querySelector('.solved')?.textContent).toContain('Lösung')
           expect(document.querySelector('.solved')?.textContent).toContain(p!.explain!)
           break
         }
@@ -602,7 +671,7 @@ describe('Oberfläche', () => {
       key('Enter')
     }
     expect(S.atEnd).toBe(true)
-    expect(document.body.textContent).toContain('lektion abgeschlossen')
+    expect(document.body.textContent).toContain('Lektion abgeschlossen')
   })
 
   it('spielt die Beispiel-Lektion mit den Schritten ab 0.8.0 über Maus und Tastatur', async () => {
@@ -731,7 +800,7 @@ describe('Oberfläche', () => {
           expect(S.fails).toBe(2)
           click(reveal())
           expect(val()).toBe(s.ask.pick![0])
-          expect(document.querySelector('.solved')?.textContent).toContain('lösung')
+          expect(document.querySelector('.solved')?.textContent).toContain('Lösung')
           expect(document.querySelector('.solved')?.textContent).toContain(s.ask.why!)
           key('ArrowRight') // Regler bleibt bedienbar
           expect(S.simIdx).toBe(s.control.values.indexOf(s.ask.pick![0]!) + 1)
@@ -749,7 +818,7 @@ describe('Oberfläche', () => {
       key('Enter')
     }
     expect(S.atEnd).toBe(true)
-    expect(document.body.textContent).toContain('lektion abgeschlossen')
+    expect(document.body.textContent).toContain('Lektion abgeschlossen')
   })
 
   it('Rundgang: die Schritte ab 0.7.0 und 0.8.0 lassen sich einzeln öffnen', async () => {
@@ -794,7 +863,7 @@ describe('Oberfläche', () => {
     click(document.querySelector('[aria-label="Demo-Modus"]'))
     expect(E.prefs.demo).toBe(true)
     click(byText('.tabbar button', 'Heute'))
-    expect(el.textContent).toContain(`neu heute ${E.newToday} · demo`)
+    expect(el.textContent).toContain(`Neu heute: ${E.newToday} · Demo-Modus`)
   })
 
   describe('Ziehen mit Pointer-Events (Finger, Maus)', () => {

@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an der Web-App. Format nach [Keep a Changelog](ht
 
 Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den Inhalten für beide gilt: Web 0.4.0 stellt dasselbe dar wie iOS 0.4.0. Reine Web-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.2] – 2026-11-30
+
+Lesbarkeit wie in der iOS-App (packetloss-app #14): größere Schrift, ruhigere Seiten. Logik, Scheduler, Inhalte und Ziehen und Ablegen sind unverändert.
+
+### Geändert
+- Schriftskala wie iOS: 30/22/17/17/15/13 px (Seitentitel, Überschrift, Zeilentitel, Fließtext, Zweitrangiges, Metadaten), Mono je Stufe etwas kleiner, nichts Lesbares unter 13 px. Ausnahme sind Beschriftungen in Zeichnungen mit fester Geometrie (Netzplan, Subnetz-Bits, Paket-Lineal, Git-Graph im Schritt).
+- Alle Größen in rem: Die Seite wächst mit der Schriftgröße des Browsers und mit dem Zoom. Bei großer Schrift brechen die Zeilen im Git-Graphen um statt abgeschnitten zu werden, und in Lektionen scrollt die Rückmeldung mit dem Inhalt, statt ihn als fester Fuß zu verdecken.
+- Überschriften in Normalschreibung und Sans statt Mono-Kleinschrift, ohne Linie darunter; mehr Abstand zwischen den Bereichen. Texte im Satzanfang groß („Wiederholung · O-Klassen“ statt „wiederholung · o-klassen“).
+- Text mindestens in `--muted` (Kontrast ab 4,5:1 hell und dunkel), `--faint` nur noch für Linien, Punkte und Deaktiviertes.
+- Tippflächen mindestens 44 px: Knöpfe, Links, Chips, Auswahl-Pills, Schließen, Pfeile, Tabs.
+- **Heute**: Titel und eine Überblickszeile, darunter die Karte „Als Nächstes“ mit einem Hauptknopf (Wiederholen oder Lektion starten), dann „Dein Tag“ als Git-Graph mit kürzerer Metazeile. Ab der vierten offenen Wiederholung eines Pfads fasst eine Zeile den Rest zusammen („4 weitere Wiederholungen“). Die Demo-Zeile mit „Tag vorspulen“ und das Käfer-Menü erscheinen nur im Demo-Modus.
+- **Gedächtnis**: drei Kennzahlen (fällig heute, in Wiederholung, sicher gelernt), kleineres Aktivitätsraster, Konzepte je Abschnitt eingeklappt mit Anzahl und fälligen. Eine Zeile zeigt Titel, Fälligkeit und Balken; Erinnerung, Stufe und Übungen erst nach Antippen. Kurve und Erklärung liegen hinter „Wie funktioniert das?“.
+- **Rückmeldung nach dem Prüfen**: „Richtig wäre: …“ ohne Mono-Kasten (Mono nur bei Code-Antworten), der Grund für die gewählte Antwort ohne Wiederholung ihres Texts, die Erklärung entfällt, wenn sie nur die richtige Antwort wiederholt.
+- Kurse, Abschnitt, Einstellungen, Ergebnisse und alle Schritttypen (auch 0.7/0.8) auf derselben Skala; gelöste Schritte nennen, was gestimmt hat („✓ Richtige Reihenfolge“, „✓ Alle Lücken stimmen“ …).
+
 ## [0.8.1] – 2026-11-30
 
 ### Hinzugefügt

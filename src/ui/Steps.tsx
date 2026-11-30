@@ -6,7 +6,7 @@ import type { SessionModel } from '../kernel/session'
 import { estToPos, subnetRange } from '../kernel/steps'
 import { useK } from './ctx'
 import { useDrag } from './drag'
-import { Callout, H2, Inline, Tag2 } from './bits'
+import { Callout, H2, Inline, Tag2, sentence } from './bits'
 import { DeviceGlyph } from './Devices'
 import { NetPlan, type NodeLook } from './Topology'
 
@@ -27,7 +27,7 @@ export function Solved({ explain, note, revealed, label, children }: {
   return (
     <>
       <div class="solved" role="status">
-        <span class={`${revealed ? 'ink2' : 'okc'} mono`} style={{ fontWeight: 600 }}>{revealed ? 'lösung' : (label ?? '✓ richtig')}</span>
+        <span class={`${revealed ? 'ink2' : 'okc'} fs-head semi`}>{revealed ? 'Lösung' : sentence(label ?? '✓ Richtig')}</span>
         {children}
         {explain && <span>{explain}</span>}
       </div>
@@ -53,9 +53,9 @@ export function SortView({ S, step, color }: { S: SessionModel; step: LessonStep
   const n = S.sortOrder.length
   return (
     <>
-      <Header step={step} tag="entdecken · reihenfolge" color={color} />
-      <p class="mono muted desk" style={{ fontSize: '13px', margin: 0 }}>anklicken und mit ↑ ↓ verschieben, oder ziehen</p>
-      <p class="mono muted mob" style={{ fontSize: '13px', margin: 0 }}>antippen und mit den pfeilen verschieben, oder ziehen</p>
+      <Header step={step} tag="Entdecken · Reihenfolge" color={color} />
+      <p class="muted desk fs-foot" style={{ margin: 0 }}>Anklicken und mit ↑ ↓ verschieben, oder ziehen</p>
+      <p class="muted mob fs-foot" style={{ margin: 0 }}>Antippen und mit den Pfeilen verschieben, oder ziehen</p>
       <ol class="sortlist" ref={list}>
         {S.sortOrder.map((id, i) => {
           const sel = S.sortSel === id
@@ -87,7 +87,7 @@ export function SortView({ S, step, color }: { S: SessionModel; step: LessonStep
         })}
       </ol>
       {res && !S.sortSolved && <div class="hint" role="status">Noch nicht: {okN} von {n} an der richtigen Stelle. Verschieb die rot markierten.</div>}
-      {S.sortSolved && <Solved explain={step.explain} note={step.note} />}
+      {S.sortSolved && <Solved label="✓ Richtige Reihenfolge" explain={step.explain} note={step.note} />}
     </>
   )
 }
@@ -107,8 +107,8 @@ export function MatchView({ S, step, color }: { S: SessionModel; step: LessonSte
   const d = useDrag((rid, left) => S.dragPair(left, rid), (rid, left) => S.matchPairs[left] !== rid)
   return (
     <>
-      <Header step={step} tag="entdecken · zuordnen" color={color} />
-      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>erst links wählen, dann rechts · oder rechts nach links ziehen · nochmal antippen löst</p>
+      <Header step={step} tag="Entdecken · Zuordnen" color={color} />
+      <p class="muted fs-foot" style={{ margin: 0 }}>Erst links wählen, dann rechts. Oder rechts nach links ziehen. Nochmal antippen löst.</p>
       <div class="match">
         <div class="col matchcol" role="group" aria-label="Links">
           {pairs.map((p) => {
@@ -145,8 +145,8 @@ export function MatchView({ S, step, color }: { S: SessionModel; step: LessonSte
       {!S.matchSolved && S.matchWrong.length > 0 && (
         <div class="hint" role="status">{S.matchWrong.length === 1 ? '1 Paar stimmt nicht' : `${S.matchWrong.length} Paare stimmen nicht`} und wurde{S.matchWrong.length === 1 ? '' : 'n'} gelöst. Probier es nochmal.</div>
       )}
-      {!S.matchSolved && S.matchWrong.length === 0 && <div class="mono muted tnum" style={{ fontSize: '12px' }}>{paired}/{pairs.length} gepaart</div>}
-      {S.matchSolved && <Solved explain={step.explain} note={step.note} />}
+      {!S.matchSolved && S.matchWrong.length === 0 && <div class="muted tnum fs-foot">{paired} von {pairs.length} gepaart</div>}
+      {S.matchSolved && <Solved label="✓ Alle Paare stimmen" explain={step.explain} note={step.note} />}
     </>
   )
 }
@@ -161,7 +161,7 @@ export function SubnetView({ S, step, color }: { S: SessionModel; step: LessonSt
   const row = (l: string, v: string) => <div class="kv"><span class="muted">{l}</span><span class="mono tnum">{v}</span></div>
   return (
     <>
-      <Header step={step} tag="entdecken · subnetz" color={color} />
+      <Header step={step} tag="Entdecken · Subnetz" color={color} />
       <div class="subnet">
         <div class="mono cidr tnum" aria-live="polite">{info.cidr}</div>
         <div class="bits" role="img" aria-label={`${p} Bits Netzteil, ${32 - p} Bits Geräteteil`}>
@@ -174,9 +174,9 @@ export function SubnetView({ S, step, color }: { S: SessionModel; step: LessonSt
             </span>
           ))}
         </div>
-        <div class="row mono" style={{ fontSize: '11.5px', gap: '12px' }}>
-          <span class="row" style={{ gap: '6px' }}><i class="sw" style={{ background: color }} />netzteil · {p} bit</span>
-          <span class="row" style={{ gap: '6px' }}><i class="sw host" />geräteteil · {32 - p} bit</span>
+        <div class="row fs-foot" style={{ gap: '4px 12px', flexWrap: 'wrap' }}>
+          <span class="row" style={{ gap: '6px' }}><i class="sw" style={{ background: color }} />Netzteil · {p} Bit</span>
+          <span class="row" style={{ gap: '6px' }}><i class="sw host" />Geräteteil · {32 - p} Bit</span>
         </div>
         <div class="slider row" style={{ gap: '10px' }}>
           <button type="button" class="iconbtn step" aria-label="Präfix kleiner" disabled={p <= min || S.subnetSolved} onClick={() => S.setPrefix(step, p - 1)}>−</button>
@@ -185,7 +185,7 @@ export function SubnetView({ S, step, color }: { S: SessionModel; step: LessonSt
             style={{ accentColor: color }}
             onInput={(e) => S.setPrefix(step, Number((e.target as HTMLInputElement).value))} />
           <button type="button" class="iconbtn step" aria-label="Präfix größer" disabled={p >= max || S.subnetSolved} onClick={() => S.setPrefix(step, p + 1)}>+</button>
-          <span class="mono tnum" style={{ fontSize: '17px', fontWeight: 600, minWidth: '36px' }}>/{p}</span>
+          <span class="mono tnum fs-body" style={{ fontWeight: 600, minWidth: '2.5em' }}>/{p}</span>
         </div>
         <div class="kvs">
           {row('Subnetzmaske', info.mask)}
@@ -198,8 +198,9 @@ export function SubnetView({ S, step, color }: { S: SessionModel; step: LessonSt
       </div>
       {ask && (
         <div class="infopanel col" style={{ gap: '6px' }}>
-          <span class="mono" style={{ fontSize: '12px', color }}>frage</span>
-          <span style={{ fontSize: '16px', fontWeight: 600 }}>{ask.prompt}</span>
+          <span class="fs-foot semi" style={{ color }}>Frage</span>
+          <span class="fs-head semi">{ask.prompt}</span>
+          <span class="muted fs-callout">Stell das Präfix ein und tippe auf „Prüfen“.</span>
         </div>
       )}
       {ask && S.subnetOk === false && <div class="hint" role="status">Noch nicht: {info.usable.toLocaleString('de-DE')} nutzbare Adressen</div>}
@@ -235,10 +236,10 @@ export function TraceView({ S, step, color }: { S: SessionModel; step: LessonSte
   const done = S.traceDone(step)
   return (
     <>
-      <Header step={step} tag="entdecken · paketweg" color={color} />
-      <div class="row mono muted" style={{ fontSize: '12px' }}>
-        <span class="grow">{asking ? 'frage' : 'folge dem paket'}</span>
-        <span class="tnum">schritt {S.hop + 1}/{hops.length}</span>
+      <Header step={step} tag="Entdecken · Paketweg" color={color} />
+      <div class="row muted fs-foot" style={{ gap: '12px' }}>
+        <span class="grow">{asking ? 'Tippe das Gerät an' : 'Folge dem Paket'}</span>
+        <span class="tnum">Schritt {S.hop + 1}/{hops.length}</span>
       </div>
       <div class="topo-layout">
         <NetPlan step={step} color={color} look={look} packet={h?.at} disabled={!asking}
@@ -249,23 +250,23 @@ export function TraceView({ S, step, color }: { S: SessionModel; step: LessonSte
             <div class="infopanel" aria-live="polite">
               <DeviceGlyph kind={cur.kind} accent={color} />
               <div class="col" style={{ gap: '4px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 600 }}>{cur.label}</span>
-                <span class="ink2" style={{ fontSize: '14px' }}><Inline text={h.text} /></span>
+                <span class="fs-body semi">{cur.label}</span>
+                <span class="ink2 fs-body"><Inline text={h.text} /></span>
               </div>
             </div>
           )}
           {h?.ask && (
             <div class="infopanel col" style={{ gap: '6px', background: S.hopAnswered ? 'var(--okSoft)' : undefined }}>
-              <span class="mono" style={{ fontSize: '12px', color: S.hopAnswered ? 'var(--ok)' : color }}>{S.hopAnswered ? '✓ richtig' : 'frage'}</span>
-              <span style={{ fontSize: '16px', fontWeight: 600 }}>{h.ask.prompt}</span>
-              {!S.hopAnswered && <span class="muted" style={{ fontSize: '13px' }}>Tippe das Gerät im Plan an.</span>}
-              {S.hopAnswered && h.ask.explain && <span class="ink2" style={{ fontSize: '14px' }}><Inline text={h.ask.explain} /></span>}
+              <span class="fs-foot semi" style={{ color: S.hopAnswered ? 'var(--ok)' : color }}>{S.hopAnswered ? '✓ Richtig' : 'Frage'}</span>
+              <span class="fs-head semi">{h.ask.prompt}</span>
+              {!S.hopAnswered && <span class="muted fs-callout">Tippe das Gerät im Plan an.</span>}
+              {S.hopAnswered && h.ask.explain && <span class="ink2 fs-body"><Inline text={h.ask.explain} /></span>}
             </div>
           )}
           {S.hopWrong !== null && !S.hopAnswered && <div class="hint" role="status">Noch nicht: {node(S.hopWrong)?.label ?? S.hopWrong} ist es nicht. Schau, wohin die Verbindungen führen.</div>}
           {done && (step.explain || step.note) && (
             <>
-              {step.explain && <div class="solved" role="status"><span class="okc mono" style={{ fontWeight: 600 }}>✓ angekommen</span><span>{step.explain}</span></div>}
+              {step.explain && <div class="solved" role="status"><span class="okc fs-head semi">✓ Angekommen</span><span>{step.explain}</span></div>}
               {step.note && <Callout>{step.note}</Callout>}
             </>
           )}
@@ -304,8 +305,8 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
   }
   return (
     <>
-      <Header step={step} tag="entdecken · ablaufdiagramm" color={color} />
-      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>nachricht antippen legt sie auf den nächsten platz, oder auf einen platz ziehen · gelegte antippen nimmt sie zurück</p>
+      <Header step={step} tag="Entdecken · Ablaufdiagramm" color={color} />
+      <p class="muted fs-foot" style={{ margin: 0 }}>Nachricht antippen legt sie auf den nächsten Platz, oder auf einen Platz ziehen. Gelegte antippen nimmt sie zurück.</p>
       <div class="seq" role="group" aria-label="Ablaufdiagramm">
         <div class="seqhead">
           {q.actors.map((a, i) => <span key={a.id} class="seqactor" style={{ left: at(i) }}>{a.label}</span>)}
@@ -320,7 +321,7 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
               return (
                 <div key={`e${i}`} class={`seqrow empty ${i === firstFree ? 'next' : ''} ${d.tgtClass(`s${i}`)}`} style={i === firstFree ? { borderColor: color } : undefined}
                   {...(S.solved ? {} : d.tgt(`s${i}`))}>
-                  {num}<span class="seqlane"><span class="mono faint" style={{ fontSize: '12px' }}>{i === firstFree ? 'nächster platz' : 'frei'}</span></span>
+                  {num}<span class="seqlane"><span class="muted fs-foot">{i === firstFree ? 'Nächster Platz' : 'Frei'}</span></span>
                 </div>
               )
             }
@@ -348,14 +349,14 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
                 {i < 9 && <span class="key desk" aria-hidden="true">{i + 1}</span>}
                 <span class="col grow" style={{ gap: '2px' }}>
                   <span>{m.text}</span>
-                  <span class="mono muted" style={{ fontSize: '11.5px' }}>{label(m.from)} → {label(m.to)}</span>
+                  <span class="muted fs-foot">{label(m.from)} → {label(m.to)}</span>
                 </span>
               </button>
             )
           })}
         </div>
       )}
-      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} />}
+      {S.solved && <Solved label="✓ Richtige Reihenfolge" explain={step.explain} note={step.note} revealed={S.revealed} />}
     </>
   )
 }
@@ -376,12 +377,12 @@ export function EstimateView({ S, step, color }: { S: SessionModel; step: Lesson
   const atMin = v <= e.min, atMax = v >= e.max
   return (
     <>
-      <Header step={step} tag="entdecken · schätzen" color={color} />
+      <Header step={step} tag="Entdecken · Schätzen" color={color} />
       <div class="subnet estimate">
-        <span style={{ fontSize: '16px', fontWeight: 600 }}>{e.prompt}</span>
+        <span class="fs-head semi">{e.prompt}</span>
         <div class="row base" style={{ gap: '8px', flexWrap: 'wrap' }} aria-live="polite">
           <span class="mono tnum estval" style={{ color: S.solved ? 'var(--ok)' : undefined }}>{fmtEst(v, d)}</span>
-          {e.unit && <span class="muted" style={{ fontSize: '15px' }}>{e.unit}</span>}
+          {e.unit && <span class="muted fs-body">{e.unit}</span>}
         </div>
         <div class="col" style={{ gap: '4px' }}>
           <div class="slider row" style={{ gap: '10px' }}>
@@ -392,16 +393,16 @@ export function EstimateView({ S, step, color }: { S: SessionModel; step: Lesson
               onInput={(ev) => S.setEstimatePos(step, Number((ev.target as HTMLInputElement).value) / POS_STEPS)} />
             <button type="button" class="iconbtn step" aria-label="mehr" disabled={atMax || S.solved} onClick={() => S.nudgeEstimate(step, 1)}>+</button>
           </div>
-          <div class="row mono faint tnum" style={{ fontSize: '11.5px', padding: '0 46px', justifyContent: 'space-between' }}>
+          <div class="row mono muted tnum fs-foot" style={{ padding: '0 var(--tap)', justifyContent: 'space-between', gap: '8px' }}>
             <span>{fmtEst(e.min, d)}</span>
-            {e.scale === 'log' && <span>log. skala</span>}
+            {e.scale === 'log' && <span style={{ fontFamily: 'var(--sans)' }}>Logarithmisch</span>}
             <span>{fmtEst(e.max, d)}</span>
           </div>
         </div>
       </div>
       {!S.solved && S.estResult && <div class="hint" role="status">{S.estResult === 'high' ? 'Zu hoch.' : 'Zu niedrig.'}</div>}
       {S.solved && (
-        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+        <Solved label="✓ Gut geschätzt" explain={step.explain} note={step.note} revealed={S.revealed}>
           <span class="mono">Genau: {fmtEst(e.answer, Math.max(d, decimalsOf(e.answer)))}{unit}</span>
         </Solved>
       )}

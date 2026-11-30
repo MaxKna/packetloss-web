@@ -19,8 +19,8 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
     (id, t) => (t === 'pool' ? S.bkPlace[id] !== undefined : S.bkPlace[id] !== t))
   return (
     <>
-      <Header step={step} tag="entdecken · kategorien" color={color} />
-      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>kachel antippen, dann die kategorie, oder hineinziehen · einsortierte antippen nimmt sie zurück</p>
+      <Header step={step} tag="Entdecken · Kategorien" color={color} />
+      <p class="muted fs-foot" style={{ margin: 0 }}>Kachel antippen, dann die Kategorie, oder hineinziehen. Einsortierte antippen nimmt sie zurück.</p>
       <div class={`bkgrid n${b.buckets.length}`}>
         {b.buckets.map((bk, i) => {
           const inside = S.bkPool.filter((id) => S.bkPlace[id] === bk.id)
@@ -35,10 +35,10 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
                 onClick={(e) => { e.stopPropagation(); S.dropInBucket(step, bk.id) }}>
                 {target && i < 9 && <span class="key desk" aria-hidden="true">{i + 1}</span>}
                 <span class="grow">{bk.label}</span>
-                <span class="mono muted tnum" style={{ fontSize: '11.5px', fontWeight: 500 }} aria-hidden="true">{inside.length}</span>
+                <span class="mono muted tnum fs-foot medium" aria-hidden="true">{inside.length}</span>
               </button>
               <div class="bkitems">
-                {inside.length === 0 && <span class="mono faint" style={{ fontSize: '12px' }}>{target ? 'hier ablegen' : 'leer'}</span>}
+                {inside.length === 0 && <span class="muted fs-foot">{target ? 'Hier ablegen' : 'Leer'}</span>}
                 {inside.map((id) => {
                   const it = item(id), locked = S.bkLocked.includes(id)
                   return (
@@ -81,10 +81,10 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
         </div>
       )}
       {S.solved && (
-        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+        <Solved label="✓ Alles richtig einsortiert" explain={step.explain} note={step.note} revealed={S.revealed}>
           {S.revealed && b.items.map((it) => (
-            <span key={it.id} style={{ fontSize: '13.5px' }}>
-              <span class="mono">{it.text} → {label(it.bucket)}</span>{it.why && <span class="ink2"> · {it.why}</span>}
+            <span key={it.id} class="fs-callout">
+              <span class="semi">{it.text} → {label(it.bucket)}</span>{it.why && <span class="ink2"> · {it.why}</span>}
             </span>
           ))}
         </Solved>
@@ -106,8 +106,8 @@ export function TerminalView({ S, step, color }: { S: SessionModel; step: Lesson
   const done = t.turns.slice(0, S.termTurn)
   return (
     <>
-      <Header step={step} tag="entdecken · terminal" color={color} />
-      {t.intro && <p style={{ margin: 0, fontSize: '15px' }}>{t.intro}</p>}
+      <Header step={step} tag="Entdecken · Terminal" color={color} />
+      {t.intro && <p class="fs-body" style={{ margin: 0 }}>{t.intro}</p>}
       <div class={`term ${step.lang ? 'haslang' : ''}`} role="log" aria-label="Terminal" aria-live="polite">
         {step.lang && <span class="langtag mono" aria-label={`Sprache ${step.lang}`}>{step.lang}</span>}
         <div class="termscroll">
@@ -129,8 +129,8 @@ export function TerminalView({ S, step, color }: { S: SessionModel; step: Lesson
       {!S.solved && turn && (
         <>
           <div class="col" style={{ gap: '4px' }}>
-            <span class="mono muted" style={{ fontSize: '12px' }}>befehl {S.termTurn + 1}/{t.turns.length}</span>
-            <span style={{ fontSize: '16px', fontWeight: 600 }}>{turn.task}</span>
+            <span class="muted fs-foot">Aufgabe {S.termTurn + 1}/{t.turns.length}</span>
+            <span class="fs-head semi">{turn.task}</span>
           </div>
           <div class="termopts" role="group" aria-label="Befehle">
             {S.termOrder.map((cmd, i) => {
@@ -156,7 +156,7 @@ export function TerminalView({ S, step, color }: { S: SessionModel; step: Lesson
           )}
         </>
       )}
-      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} />}
+      {S.solved && <Solved label="✓ Alle Befehle ausgeführt" explain={step.explain} note={step.note} revealed={S.revealed} />}
     </>
   )
 }
@@ -178,21 +178,21 @@ export function PacketView({ S, step, color }: { S: SessionModel; step: LessonSt
   const unit = pk.unit ? ` ${pk.unit}` : ''
   return (
     <>
-      <Header step={step} tag="entdecken · paket zerlegen" color={color} />
+      <Header step={step} tag="Entdecken · Paket zerlegen" color={color} />
       {lastAsk && !S.solved && (
         <div class="solved" role="status" style={{ background: 'var(--okSoft)' }}>
-          <span><span class={`${S.pkLast!.revealed ? 'ink2' : 'okc'} mono`} style={{ fontWeight: 600 }}>{S.pkLast!.revealed ? 'lösung' : '✓ richtig'}</span> · {field(lastAsk.answer).label}</span>
+          <span><span class={`${S.pkLast!.revealed ? 'ink2' : 'okc'} semi`}>{S.pkLast!.revealed ? 'Lösung' : '✓ Richtig'}</span> · {field(lastAsk.answer).label}</span>
           {lastAsk.why && <span>{lastAsk.why}</span>}
         </div>
       )}
       {!S.solved && ask && (
         <div class="col" style={{ gap: '4px' }} aria-live="polite">
-          <span class="mono muted" style={{ fontSize: '12px' }}>frage {S.pkAsk + 1}/{pk.asks.length} · feld antippen</span>
-          <span style={{ fontSize: '16px', fontWeight: 600 }}>{ask.q}</span>
+          <span class="muted fs-foot">Frage {S.pkAsk + 1}/{pk.asks.length} · Tippe das passende Feld an</span>
+          <span class="fs-head semi">{ask.q}</span>
         </div>
       )}
       <div class="pkbox">
-        {pk.name && <span class="mono" style={{ fontSize: '12.5px', fontWeight: 600 }}>{pk.name}</span>}
+        {pk.name && <span class="mono fs-foot semi">{pk.name}</span>}
         <div class="pkscroll">
           {pk.unit && (
             <div class="pkruler mono tnum" style={cols} aria-hidden="true">
@@ -238,9 +238,9 @@ export function PacketView({ S, step, color }: { S: SessionModel; step: LessonSt
         </div>
       )}
       {S.solved && (
-        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+        <Solved label="✓ Alle Felder gefunden" explain={step.explain} note={step.note} revealed={S.revealed}>
           {lastAsk?.why && <span>{lastAsk.why}</span>}
-          <span class="mono muted" style={{ fontSize: '12px' }}>felder antippen zeigt ihre details</span>
+          <span class="muted fs-foot">Felder antippen zeigt ihre Details</span>
         </Solved>
       )}
     </>
@@ -260,12 +260,12 @@ export function SimView({ S, step, color }: { S: SessionModel; step: LessonStep;
   const a = s.ask
   return (
     <>
-      <Header step={step} tag="entdecken · simulation" color={color} />
+      <Header step={step} tag="Entdecken · Simulation" color={color} />
       <div class="subnet sim">
         <div class="col" style={{ gap: '2px' }}>
-          <span class="mono muted" style={{ fontSize: '12px' }}>{c.label.toLowerCase()}</span>
+          <span class="muted fs-foot">{c.label}</span>
           <div class="row base" style={{ gap: '6px' }} aria-live="polite">
-            <span class="mono tnum simval">{cur}</span>{c.unit && <span class="muted" style={{ fontSize: '15px' }}>{c.unit}</span>}
+            <span class="mono tnum simval">{cur}</span>{c.unit && <span class="muted fs-body">{c.unit}</span>}
           </div>
         </div>
         <div class="col" style={{ gap: '4px' }}>
@@ -277,7 +277,7 @@ export function SimView({ S, step, color }: { S: SessionModel; step: LessonStep;
               onInput={(ev) => S.setSim(step, Number((ev.target as HTMLInputElement).value))} />
             <button type="button" class="iconbtn step" aria-label="mehr" disabled={S.simIdx >= n - 1} onClick={() => S.nudgeSim(step, 1)}>+</button>
           </div>
-          <div class="simticks row mono faint tnum" aria-hidden="true">
+          <div class="simticks row mono muted tnum" aria-hidden="true">
             {few
               ? c.values.map((v, i) => <span key={v} class={i === S.simIdx ? 'on' : ''}>{v}</span>)
               : <><span>{c.values[0]}</span><span>{c.values[n - 1]}</span></>}
@@ -290,8 +290,8 @@ export function SimView({ S, step, color }: { S: SessionModel; step: LessonStep;
             return (
               <div key={m.id} class="col" style={{ gap: '5px' }}>
                 <div class="row base" style={{ gap: '8px', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '14px' }}>{m.label}</span>
-                  <span class="mono tnum" style={{ fontSize: '15px', fontWeight: 600 }}>{fmtSim(v)}{m.unit && <span class="muted" style={{ fontWeight: 400 }}> {m.unit}</span>}</span>
+                  <span class="fs-callout">{m.label}</span>
+                  <span class="mono tnum fs-body" style={{ fontWeight: 600 }}>{fmtSim(v)}{m.unit && <span class="muted" style={{ fontWeight: 400 }}> {m.unit}</span>}</span>
                 </div>
                 {bar !== undefined && (
                   <div class="simbar" role="meter" aria-label={m.label} aria-valuemin={0} aria-valuemax={m.max} aria-valuenow={typeof v === 'number' ? v : undefined}
@@ -306,7 +306,7 @@ export function SimView({ S, step, color }: { S: SessionModel; step: LessonStep;
         {state?.text && <div class="comment">{state.text}</div>}
       </div>
       <div class="col" style={{ gap: '8px' }}>
-        <span style={{ fontSize: '16px', fontWeight: 600 }}>{a.q}</span>
+        <span class="fs-head semi">{a.q}</span>
         {a.options
           ? a.options.map((o, i) => {
             const on = S.simChoice === o, right = S.solved && o === a.answer
@@ -317,11 +317,11 @@ export function SimView({ S, step, color }: { S: SessionModel; step: LessonStep;
               </button>
             )
           })
-          : !S.solved && <span class="mono muted" style={{ fontSize: '12px' }}>stell den regler auf die richtige stelle und tipp „prüfen“</span>}
+          : !S.solved && <span class="muted fs-foot">Stell den Regler auf die richtige Stelle und tipp „Prüfen“.</span>}
       </div>
       {!S.solved && S.simWrong && <div class="hint" role="status"><span class="badc mono" aria-hidden="true">✗ </span>Noch nicht – probier den Regler aus.</div>}
       {S.solved && (
-        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+        <Solved label="✓ Richtig beobachtet" explain={step.explain} note={step.note} revealed={S.revealed}>
           {a.why && <span>{a.why}</span>}
         </Solved>
       )}

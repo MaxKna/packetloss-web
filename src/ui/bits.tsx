@@ -4,15 +4,24 @@ import type { Addon, CodeByLang, LearningPath } from '../kernel/content'
 import { brandTint, pathTint, type Tint } from '../kernel/palette'
 import { alpha, useE, useK, useTint } from './ctx'
 
+/** Großschreibung am Satzanfang (erster Buchstabe; Zeichen wie „✓ “ davor bleiben). Nomen müssen schon groß stehen. */
+export function sentence(s: string): string {
+  const i = s.search(/\p{L}/u)
+  return i < 0 ? s : s.slice(0, i) + s.charAt(i).toUpperCase() + s.slice(i + 1)
+}
+
 export const Hairline = () => <div class="hair" />
-export const Label2 = ({ text }: { text: string }) => <div class="label2">{text.toLowerCase()}</div>
+/** Abschnittsüberschrift einer Seite: Normalschreibung in Sans, ohne Linie */
+export const Label2 = ({ text }: { text: string }) => <h2 class="label2">{sentence(text)}</h2>
+/** Kleine Zeile über einem Titel (Umfang, Status) */
 export const Eyebrow = ({ text, color }: { text: string; color?: string }) => (
-  <div class="eyebrow" style={color ? { color } : undefined}>{text}</div>
+  <div class="eyebrow" style={color ? { color } : undefined}>{sentence(text)}</div>
 )
 export const Note = ({ text, mono }: { text: string; mono?: boolean }) => <p class={mono ? 'note mono' : 'note'}>{text}</p>
 export const Panel = ({ children }: { children: ComponentChildren }) => <div class="panel">{children}</div>
-export const H2 = ({ t, size }: { t: string; size?: number }) => <h2 class="h2" style={size ? { fontSize: `${size}px` } : undefined}>{t}</h2>
-export const Tag2 = ({ text, color }: { text: string; color: string }) => <div class="tag2" style={{ color }}>{text}</div>
+/** Überschrift in Lektionen: unter 20 als Zeilentitel (17), sonst Stufe title (22) */
+export const H2 = ({ t, size }: { t: string; size?: number }) => <h2 class={size !== undefined && size < 20 ? 'h2 small' : 'h2'}>{t}</h2>
+export const Tag2 = ({ text, color }: { text: string; color: string }) => <div class="tag2" style={{ color }}>{sentence(text)}</div>
 export const FbText = ({ t }: { t: string }) => <p class="fb">{t}</p>
 
 export type BtnStyle = 'primary' | 'outline' | 'ok' | 'bad' | { tint: string }
@@ -29,8 +38,9 @@ export function Btn(p: {
   return <button type="button" class={cls} style={style} disabled={p.disabled} onClick={p.onClick}>{p.children}</button>
 }
 
+/** Textlink in Akzentfarbe mit voller Tippfläche */
 export const MonoLink = ({ text, onClick, color }: { text: string; onClick: () => void; color?: string }) => (
-  <button type="button" class="monolink" style={color ? { color } : undefined} onClick={onClick}>{text}</button>
+  <button type="button" class="monolink" style={color ? { color } : undefined} onClick={onClick}>{sentence(text)}</button>
 )
 
 /** Fortschrittssegmente eines Pfads */
@@ -61,15 +71,16 @@ export function RBar({ r }: { r: number | undefined }) {
 
 /** Wortmarke „packet loss“: Das „o“ ist das verlorene Bit, ein gestrichelter Ring wie im App-Icon. */
 export function Wordmark({ size = 15 }: { size?: number }) {
+  // Größen in em, damit die Wortmarke mit der Browser-Schriftgröße wächst (size ist die Größe bei 16 px Grundschrift)
   // Ring so groß wie das „o“ der IBM Plex Mono SemiBold (x-Höhe ≈ 0,52 em). Inline statt Flexbox: Die Unterkante eines
   // eingebetteten SVG liegt im normalen Textfluss verlässlich auf der Grundlinie, vertical-align senkt es um den Überhang.
   // Breite und Höhe inline, damit Regeln wie `.tabbar svg` (Seitenleiste am Desktop) den Ring nicht vergrößern.
   const cell = size * 0.6, ring = size * 0.52, lw = Math.max(1.2, size * 0.09)
   const r = (ring - lw) / 2
   return (
-    <span class="mono nowrap" style={{ fontSize: `${size}px`, fontWeight: 600, color: 'var(--ink)', display: 'inline-block', lineHeight: 1, whiteSpace: 'nowrap' }}>
+    <span class="mono nowrap" style={{ fontSize: `${size / 16}rem`, fontWeight: 600, color: 'var(--ink)', display: 'inline-block', lineHeight: 1, whiteSpace: 'nowrap' }}>
       packet l
-      <svg width={cell} height={ring} viewBox={`0 0 ${cell} ${ring}`} style={{ display: 'inline', width: `${cell}px`, height: `${ring}px`, verticalAlign: `${-size * 0.01}px`, overflow: 'visible' }} aria-hidden="true">
+      <svg width={cell} height={ring} viewBox={`0 0 ${cell} ${ring}`} style={{ display: 'inline', width: '0.6em', height: '0.52em', verticalAlign: '-0.01em', overflow: 'visible' }} aria-hidden="true">
         <circle cx={cell / 2} cy={ring / 2} r={r} fill="none" stroke="var(--accent)" stroke-width={lw}
           stroke-dasharray={`${size * 0.1} ${size * 0.06}`} />
       </svg>
@@ -92,6 +103,8 @@ export const Icon = {
   flame: () => icon(<path d="M12 21c-3.9 0-6-2.6-6-5.6 0-3.4 3-5.4 3.5-8.9 2.2 1.4 3.2 3.5 3.2 5.2 1-.6 1.6-1.7 1.8-2.9 2 1.6 3.5 3.8 3.5 6.6 0 3-2.1 5.6-6 5.6z" />),
   bug: () => icon(<><rect x="7" y="7" width="10" height="13" rx="5" /><path d="M9 7a3 3 0 0 1 6 0M12 11v9M7 12H3M21 12h-4M7 16H4M20 16h-3M7.5 9 5 7M16.5 9 19 7" /></>),
   close: () => icon(<path d="M6 6l12 12M18 6 6 18" />),
+  chevronRight: () => icon(<path d="M9 5l7 7-7 7" />),
+  chevronLeft: () => icon(<path d="M15 5l-7 7 7 7" />),
   forward: () => icon(<path d="M5 6l8 6-8 6zM17 6v12" />),
   reset: () => icon(<><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v4h4" /></>),
   puzzle: () => icon(<path d="M10 3a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v5H5v-5h2a2 2 0 0 0 0-4H5V5h5z" />),
@@ -180,7 +193,7 @@ export function AddonBadge({ addon, color }: { addon: Addon; color: string }) {
 /** Schriftzug des Herausgebers (Logos aus dem Asset-Katalog gibt es im Web nicht) */
 export function BrandMark({ addon, size = 18, color }: { addon: Addon; size?: number; color: string }) {
   return (
-    <span class={addon.brand?.serif ? 'serif' : 'sans'} style={{ fontSize: `${size}px`, fontWeight: 600, color }}>
+    <span class={addon.brand?.serif ? 'serif' : 'sans'} style={{ fontSize: `${size / 16}rem`, fontWeight: 600, color }}>
       {addon.brand?.wordmark ?? addon.publisher}
     </span>
   )
@@ -193,7 +206,7 @@ export function BrandBanner({ addon }: { addon: Addon }) {
   return (
     <div class="brandbanner" style={{ background: alpha(c, 0.08), ['--brand' as string]: c }}>
       <BrandMark addon={addon} color={c} />
-      <span class="mono muted" style={{ fontSize: '11.5px' }}>add-on · {addon.name.toLowerCase()}</span>
+      <span class="muted fs-foot">Add-on · {addon.name}</span>
     </div>
   )
 }

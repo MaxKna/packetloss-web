@@ -54,8 +54,8 @@ export function App({ engine }: { engine: Engine }) {
             <div class="side-foot desk">
               <div class="row side-stats"><Stats /></div>
               <div class="row">
-                <span class="mono faint grow" style={{ fontSize: '11.5px' }}>tag {E.day + 1} · web {appVersion}</span>
-                <DebugMenu up />
+                <span class="muted grow fs-foot" style={{ fontFamily: 'var(--sans)' }}>{E.prefs.demo ? `Tag ${E.day + 1} · ` : ''}Web {appVersion}</span>
+                {E.prefs.demo && <DebugMenu up />}
               </div>
             </div>
           </nav>
