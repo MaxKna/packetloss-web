@@ -587,13 +587,85 @@ button.cl:disabled { cursor: default; }
 
 .estimate .estval { font-size: 30px; font-weight: 600; overflow-wrap: anywhere; }
 
+/* MARK: Schritte ab 0.8.0: buckets, terminal, packet, sim */
+
+.bkgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.bkgrid.n3, .bkgrid.n4 { grid-template-columns: minmax(0, 1fr); }
+.bucket { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line2); }
+.bucket.target { border-width: 2px; border-style: dashed; padding: 9px; cursor: pointer; }
+.bkhead { display: flex; align-items: center; gap: 8px; width: 100%; padding: 4px 2px 6px; border-bottom: 1px solid var(--line); font-size: 14.5px; font-weight: 600; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
+.bkhead:disabled { cursor: default; }
+.bkhead:not(:disabled) { cursor: pointer; }
+.bkhead:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+.bkitems { display: flex; flex-direction: column; gap: 6px; min-height: 36px; justify-content: center; }
+.bkitems > .faint { text-align: center; }
+.bktile { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line2); color: var(--ink); font-size: 14px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.bkitems .bktile { width: 100%; background: var(--sunk); }
+.bktile.right { border-color: var(--ok); background: var(--okSoft); cursor: default; }
+.bktile.wrong { border-color: var(--bad); background: var(--badSoft); }
+.bktile:disabled { cursor: default; }
+.bktile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Terminal: immer dunkel, auch im hellen Modus */
+.term { position: relative; border-radius: 10px; background: #15181D; color: #D8DEE6; border: 1px solid #2A2F37; }
+.term.haslang { padding-top: 20px; }
+.term .langtag { position: absolute; top: 5px; right: 8px; font-size: 10.5px; color: #9AA4B2; padding: 1px 6px; border-radius: 4px; background: #232830; border: 1px solid #353B45; }
+.termscroll { overflow-x: auto; padding: 10px 14px; }
+.termlines { margin: 0; font-size: 13px; line-height: 1.6; white-space: pre; color: inherit; }
+.term .tprompt { color: #7FD69B; }
+.term .tcmd { color: #F2F5F8; font-weight: 600; }
+.term .tcomment { color: #8A94A3; }
+.term .tcursor { display: inline-block; width: 8px; height: 15px; vertical-align: -2px; background: #D8DEE6; animation: blink 1.1s steps(1) infinite; }
+.term.small .termscroll { padding: 8px 10px; }
+.term.small .termlines { font-size: 12.5px; }
+.termopts { display: flex; flex-direction: column; gap: 6px; }
+.termopt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 10px 12px; border-radius: 9px; background: var(--codeBg); border: 1px solid var(--line2); color: var(--ink); font-size: 13.5px; text-align: left; cursor: pointer; overflow-x: auto; }
+.termopt .mk { flex: none; width: 1em; text-align: center; color: var(--muted); font-weight: 600; }
+.termopt .tc { white-space: pre; }
+.termopt.wrong { opacity: .6; cursor: default; text-decoration: line-through; text-decoration-color: var(--bad); }
+.termopt.wrong .mk { color: var(--bad); }
+.termopt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.pkbox { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); }
+.pkscroll { overflow-x: auto; }
+.pkruler, .pkgrid { display: grid; min-width: 280px; }
+.pkruler { font-size: 9.5px; color: var(--faint); padding-bottom: 2px; }
+.pkruler span { white-space: nowrap; }
+.pkgrid { gap: 0; border-top: 1px solid var(--line2); border-left: 1px solid var(--line2); }
+.pkfield { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; min-height: 46px; padding: 4px 2px;
+  border-right: 1px solid var(--line2); border-bottom: 1px solid var(--line2); background: var(--surface); color: var(--ink); text-align: center; cursor: pointer; }
+.pkfield .pklabel { font-size: 12px; line-height: 1.2; overflow: hidden; max-width: 100%; overflow-wrap: anywhere; }
+.pkfield .pkval { font-size: 12.5px; font-weight: 600; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pkfield .pkmk { position: absolute; top: 2px; right: 4px; font-size: 11px; font-weight: 700; }
+.pkfield.right { background: var(--okSoft); box-shadow: inset 0 0 0 2px var(--ok); }
+.pkfield.wrong { background: var(--badSoft); box-shadow: inset 0 0 0 2px var(--bad); }
+.pkfield.sel { box-shadow: inset 0 0 0 2px var(--ink); }
+.pkfield:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; z-index: 1; }
+
+.sim .simval { font-size: 30px; font-weight: 600; overflow-wrap: anywhere; }
+.simticks { justify-content: space-between; padding: 0 46px; font-size: 11.5px; gap: 4px; }
+.simticks .on { color: var(--ink); font-weight: 600; }
+.simbar { height: 10px; border-radius: 5px; background: var(--sunk); border: 1px solid var(--line); overflow: hidden; }
+.simbar > i { display: block; height: 100%; border-radius: 5px; transition: width .35s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .simbar > i { transition: none; }
+  .term .tcursor { animation: none; }
+}
+
 @media (hover: hover) and (pointer: fine) {
   button.cl.line:hover:not(:disabled):not(.sel) { background: color-mix(in srgb, var(--codeBg) 50%, var(--sunk)); }
   .gcard:hover:not(:disabled):not(.sel) { border-color: var(--muted); }
   .seqtile:hover { border-color: var(--muted); }
   .blankbox:hover:not(:disabled) { border-color: var(--ink2); }
+  .bktile:hover:not(:disabled):not(.sel) { border-color: var(--muted); }
+  .termopt:hover:not(:disabled) { border-color: var(--muted); }
+  .pkfield:hover:not(.right):not(.wrong) { background: var(--sunk); }
 }
 @media (min-width: 900px) {
   .gcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .seqpool { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 600px) {
+  .bkgrid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .bkgrid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

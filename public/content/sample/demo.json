@@ -1,6 +1,6 @@
 {
  "section": "demo",
- "version": 3,
+ "version": 4,
  "atoms": [
   {
    "id": "demo-vergleich",
@@ -157,6 +157,70 @@
       }
      ],
      "explain": "Nur der aktuelle Branch rückt auf den Merge-Commit. feature bleibt, wo es war."
+    }
+   ]
+  },
+  {
+   "id": "demo-ttl",
+   "rev": 1,
+   "status": "draft",
+   "source": "ai",
+   "concept": "Jeder Router zieht von der TTL im IP-Kopf 1 ab und verwirft das Paket bei 0. So kreist kein Paket ewig im Netz.",
+   "title": "Wozu die TTL da ist",
+   "requires": [],
+   "variants": [
+    {
+     "id": "a",
+     "kind": "recall",
+     "type": "choice",
+     "prompt": "Was macht ein Router mit der TTL eines IPv4-Pakets, das er weiterleitet?",
+     "options": [
+      {
+       "id": "a",
+       "text": "verringert sie um 1",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "setzt sie auf 64 zurück",
+       "why": "Den Startwert setzt nur der Absender."
+      },
+      {
+       "id": "c",
+       "text": "lässt sie unverändert",
+       "why": "Dann könnte ein Paket in einer Schleife ewig kreisen."
+      },
+      {
+       "id": "d",
+       "text": "erhöht sie um 1",
+       "why": "Die TTL zählt nach unten, bei 0 ist Schluss."
+      }
+     ],
+     "explain": "Jeder Router zieht 1 ab. Erreicht die TTL 0, verwirft er das Paket und meldet das per ICMP „Time Exceeded“."
+    },
+    {
+     "id": "b",
+     "kind": "transfer",
+     "type": "choice",
+     "prompt": "Ein Paket startet mit TTL 3. Wie viele Router leiten es höchstens weiter?",
+     "options": [
+      {
+       "id": "a",
+       "text": "2",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "3",
+       "why": "Der dritte Router zählt auf 0 herunter und verwirft das Paket."
+      },
+      {
+       "id": "c",
+       "text": "4",
+       "why": "Mehr Router als die TTL schafft kein Paket."
+      }
+     ],
+     "explain": "Router 1 zählt auf 2, Router 2 auf 1, Router 3 auf 0 und verwirft es. Weitergeleitet haben also zwei."
     }
    ]
   }
@@ -710,6 +774,314 @@
      "type": "quiz",
      "atoms": [
       "demo-merge"
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "steps": [
+    {
+     "type": "buckets",
+     "title": "TCP oder UDP?",
+     "lead": "Welches Protokoll nutzt die Anwendung üblicherweise?",
+     "buckets": [
+      {
+       "id": "tcp",
+       "label": "TCP"
+      },
+      {
+       "id": "udp",
+       "label": "UDP"
+      }
+     ],
+     "items": [
+      {
+       "id": "i1",
+       "text": "Videotelefonie",
+       "bucket": "udp",
+       "why": "Ein verspätetes Bild nützt nichts mehr, lieber gleich das nächste."
+      },
+      {
+       "id": "i2",
+       "text": "Datei per SFTP herunterladen",
+       "bucket": "tcp",
+       "why": "Jedes Byte muss ankommen. SFTP läuft über SSH und damit über TCP."
+      },
+      {
+       "id": "i3",
+       "text": "E-Mail einliefern (SMTP)",
+       "bucket": "tcp",
+       "why": "Eine Mail darf nicht lückenhaft ankommen."
+      },
+      {
+       "id": "i4",
+       "text": "DNS-Anfrage nach einer Adresse",
+       "bucket": "udp",
+       "why": "Kurze Frage, kurze Antwort auf Port 53. Nur sehr große Antworten weichen auf TCP aus."
+      },
+      {
+       "id": "i5",
+       "text": "Uhrzeit abgleichen (NTP)",
+       "bucket": "udp",
+       "why": "Ein Zeitstempel, der zu spät kommt, ist ohnehin falsch. NTP nutzt UDP-Port 123."
+      },
+      {
+       "id": "i6",
+       "text": "Anmelden per SSH",
+       "bucket": "tcp",
+       "why": "Jeder Tastendruck muss vollständig und in der richtigen Reihenfolge ankommen."
+      }
+     ],
+     "explain": "TCP liefert vollständig und in Reihenfolge. UDP schickt ohne Verbindung und ohne Wiederholung: schneller, verzeiht aber Verluste."
+    },
+    {
+     "type": "terminal",
+     "title": "Ist der Server erreichbar?",
+     "lead": "Untersuch das Problem Befehl für Befehl.",
+     "lang": "bash",
+     "prompt": "pc:~$",
+     "intro": "Die Webseite https://intern.example lädt nicht.",
+     "turns": [
+      {
+       "task": "Bekommt der Name überhaupt eine Adresse?",
+       "options": [
+        {
+         "cmd": "dig +short intern.example",
+         "out": "192.0.2.10",
+         "ok": true
+        },
+        {
+         "cmd": "ping -c 2 intern.example",
+         "out": "PING intern.example (192.0.2.10) 56(84) bytes of data.\n64 bytes from 192.0.2.10: icmp_seq=1 ttl=63 time=0.82 ms\n64 bytes from 192.0.2.10: icmp_seq=2 ttl=63 time=0.77 ms",
+         "why": "Löst den Namen auch auf, prüft aber gleich die Erreichbarkeit mit. Eins nach dem anderen."
+        },
+        {
+         "cmd": "ip -brief addr",
+         "out": "lo               UNKNOWN        127.0.0.1/8 ::1/128\neth0             UP             192.0.2.20/24",
+         "why": "Zeigt nur die Adressen des eigenen Rechners."
+        }
+       ],
+       "after": "DNS funktioniert: intern.example hat die Adresse 192.0.2.10."
+      },
+      {
+       "task": "Nimmt der Webserver Verbindungen auf Port 443 an?",
+       "options": [
+        {
+         "cmd": "nc -zv 192.0.2.10 443",
+         "out": "nc: connect to 192.0.2.10 port 443 (tcp) failed: Connection refused",
+         "ok": true
+        },
+        {
+         "cmd": "traceroute 192.0.2.10",
+         "out": "traceroute to 192.0.2.10 (192.0.2.10), 30 hops max, 60 byte packets\n 1  192.0.2.10 (192.0.2.10)  0.512 ms  0.488 ms  0.471 ms",
+         "why": "Zeigt den Weg zum Rechner, nicht den Dienst dahinter."
+        },
+        {
+         "cmd": "ping -c 1 192.0.2.10",
+         "out": "PING 192.0.2.10 (192.0.2.10) 56(84) bytes of data.\n64 bytes from 192.0.2.10: icmp_seq=1 ttl=63 time=0.79 ms",
+         "why": "Ping fragt keinen Port ab, nur ob der Rechner antwortet."
+        }
+       ],
+       "after": "Connection refused: Der Rechner ist da, aber auf Port 443 lauscht kein Programm."
+      }
+     ],
+     "explain": "Schicht für Schicht: erst der Name (DNS), dann der Dienst (Port). „Connection refused“ heißt: Rechner erreichbar, Dienst nicht gestartet."
+    },
+    {
+     "type": "packet",
+     "title": "Der IPv4-Kopf",
+     "lead": "Jede Zeile sind 32 Bit, der Kopf ohne Optionen ist 20 Byte lang.",
+     "name": "IPv4-Kopf",
+     "width": 32,
+     "unit": "Bit",
+     "fields": [
+      {
+       "id": "ver",
+       "label": "Version",
+       "span": 4,
+       "value": "4"
+      },
+      {
+       "id": "ihl",
+       "label": "IHL",
+       "span": 4,
+       "value": "5",
+       "note": "Kopflänge in 32-Bit-Wörtern: 5 × 4 = 20 Byte."
+      },
+      {
+       "id": "tos",
+       "label": "DSCP/ECN",
+       "span": 8,
+       "value": "0",
+       "note": "Priorität (DSCP) und Stau-Markierung (ECN)."
+      },
+      {
+       "id": "len",
+       "label": "Gesamtlänge",
+       "span": 16,
+       "value": "60",
+       "note": "Kopf und Nutzdaten zusammen, in Byte."
+      },
+      {
+       "id": "id",
+       "label": "Identifikation",
+       "span": 16,
+       "value": "0x1c46",
+       "note": "Hält die Bruchstücke eines zerlegten Pakets zusammen."
+      },
+      {
+       "id": "flags",
+       "label": "Flags",
+       "span": 3,
+       "value": "DF",
+       "note": "DF: Dieses Paket darf nicht zerlegt werden."
+      },
+      {
+       "id": "frag",
+       "label": "Fragment-Offset",
+       "span": 13,
+       "value": "0",
+       "note": "Wo ein Bruchstück im ursprünglichen Paket lag."
+      },
+      {
+       "id": "ttl",
+       "label": "TTL",
+       "span": 8,
+       "value": "64",
+       "note": "Time to Live: Jeder Router zieht 1 ab."
+      },
+      {
+       "id": "proto",
+       "label": "Protokoll",
+       "span": 8,
+       "value": "6",
+       "note": "Was in den Nutzdaten steckt: 6 = TCP, 17 = UDP, 1 = ICMP."
+      },
+      {
+       "id": "sum",
+       "label": "Kopf-Prüfsumme",
+       "span": 16,
+       "note": "Prüft nur den Kopf. Weil die TTL sich ändert, rechnet jeder Router sie neu."
+      },
+      {
+       "id": "src",
+       "label": "Quelladresse",
+       "span": 32,
+       "value": "192.0.2.10",
+       "note": "Wer das Paket geschickt hat."
+      },
+      {
+       "id": "dst",
+       "label": "Zieladresse",
+       "span": 32,
+       "value": "198.51.100.7",
+       "note": "Wohin das Paket soll."
+      }
+     ],
+     "asks": [
+      {
+       "q": "Welches Feld verhindert, dass ein Paket ewig im Kreis läuft?",
+       "answer": "ttl",
+       "why": "Jeder Router zieht 1 ab, bei 0 wird das Paket verworfen."
+      },
+      {
+       "q": "Woran erkennt der Empfänger, dass TCP in den Nutzdaten steckt?",
+       "answer": "proto",
+       "why": "6 steht für TCP, 17 für UDP."
+      },
+      {
+       "q": "Wo steht, wer das Paket geschickt hat?",
+       "answer": "src"
+      }
+     ],
+     "explain": "Ein Router liest den Kopf, zieht von der TTL 1 ab und rechnet die Prüfsumme neu. Die Nutzdaten dahinter fasst er nicht an."
+    },
+    {
+     "type": "sim",
+     "title": "Wenn Pakete verloren gehen",
+     "lead": "Eine 100-Mbit/s-Leitung mit 20 ms Laufzeit. Dreh am Paketverlust und beobachte TCP.",
+     "control": {
+      "label": "Paketverlust",
+      "unit": "%",
+      "values": [
+       "0",
+       "0,01",
+       "0,1",
+       "1",
+       "2",
+       "5"
+      ],
+      "start": 0
+     },
+     "metrics": [
+      {
+       "id": "tp",
+       "label": "Durchsatz",
+       "unit": "Mbit/s",
+       "max": 100
+      },
+      {
+       "id": "rt",
+       "label": "Wiederholungen",
+       "unit": "pro s"
+      }
+     ],
+     "states": [
+      {
+       "values": {
+        "tp": 94,
+        "rt": 0
+       },
+       "text": "Ohne Verlust begrenzt die Leitung, nicht TCP."
+      },
+      {
+       "values": {
+        "tp": 71,
+        "rt": 0.6
+       },
+       "text": "Jeder Verlust halbiert das Sendefenster, danach wächst es nur langsam wieder."
+      },
+      {
+       "values": {
+        "tp": 23,
+        "rt": 2
+       }
+      },
+      {
+       "values": {
+        "tp": 7,
+        "rt": 6
+       },
+       "text": "Bei 1 % Verlust bleibt weniger als ein Zehntel der Leitung."
+      },
+      {
+       "values": {
+        "tp": 5,
+        "rt": 8
+       }
+      },
+      {
+       "values": {
+        "tp": 3,
+        "rt": 13
+       }
+      }
+     ],
+     "ask": {
+      "q": "Stell den kleinsten Verlust ein, bei dem weniger als ein Viertel der Leitung (25 Mbit/s) übrig bleibt.",
+      "pick": [
+       "0,1"
+      ],
+      "why": "Schon 0,1 % Verlust drücken TCP hier auf rund 23 Mbit/s."
+     },
+     "note": "Gerechnet mit der Mathis-Formel für TCP: Durchsatz ≈ MSS / RTT × 1,22 / √Verlust, mit MSS 1460 Byte und RTT 20 ms, höchstens 94 Mbit/s Nutzdaten auf der Leitung. Wiederholungen = Pakete pro Sekunde × Verlust. Gerundet.",
+     "explain": "TCP deutet Verlust als Stau und bremst. Deshalb kostet schon wenig Verlust so viel Durchsatz."
+    },
+    {
+     "type": "quiz",
+     "atoms": [
+      "demo-ttl"
      ]
     }
    ]

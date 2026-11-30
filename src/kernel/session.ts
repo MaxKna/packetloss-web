@@ -7,6 +7,7 @@ import {
   codeLines, estFromPos, estNudge, estSnap, estStart, estVerdict, fillIds, fillMarks, matchMarks, playable, seqFirstWrong, seqSlots,
   shuffleAway, SOLUTION_AFTER, sortMarks, subnetRange,
 } from './steps'
+import { bucketMarks, simRight, simSolutionIndex, simStart } from './steps08'
 import { parseIPv4, subnet } from './subnet'
 
 export type SessionKind = 'lesson' | 'review' | 'placement' | 'showcase'
@@ -29,6 +30,10 @@ export const SHOWCASE: { type: string; label: string }[] = [
   { type: 'gitgraph', label: 'Git-Graph' },
   { type: 'sequence', label: 'Ablaufdiagramm' },
   { type: 'estimate', label: 'Schätzen' },
+  { type: 'buckets', label: 'Kategorien' },
+  { type: 'terminal', label: 'Terminal' },
+  { type: 'packet', label: 'Paket zerlegen' },
+  { type: 'sim', label: 'Simulation' },
   { type: 'quiz', label: 'Abfrage' },
 ]
 export interface ShowcaseItem { type: string; label: string; section: string; lesson: number }
@@ -52,6 +57,7 @@ export function showcaseItems(C: Content): { item: ShowcaseItem; step: Step }[] 
             case 'topology': if ((st.nodes ?? []).length > 0) step = { t: 'topology', p: st }; break
             case 'sort': case 'match': case 'subnet': case 'trace':
             case 'fill': case 'bugline': case 'stepper': case 'gitgraph': case 'sequence': case 'estimate':
+            case 'buckets': case 'terminal': case 'packet': case 'sim':
               if (playable(st)) step = { t: st.type, p: st }
               break
             case 'quiz': {
@@ -79,14 +85,15 @@ export type Step =
   | { t: 'match'; p: LessonStep }        // zuordnen
   | { t: 'subnet'; p: LessonStep }       // Subnetz-Rechner, optional mit Frage
   | { t: 'trace'; p: LessonStep }        // einem Paket durch den Netzplan folgen
-  | { t: NewStepType; p: LessonStep }    // ab 0.7.0: Code-Lücke, Fehlerzeile, Schritt für Schritt, Git-Graph, Ablauf, Schätzen
+  | { t: NewStepType; p: LessonStep }    // ab 0.7.0: Code-Lücke, Fehlerzeile, Schritt für Schritt, Git-Graph, Ablauf, Schätzen;
+                                         // ab 0.8.0: Kategorien, Terminal, Paket zerlegen, Simulation
   | { t: 'predict'; q: Question }        // Vorhersage, wird nicht geplant
   | { t: 'q'; atom: string; v: number; review: boolean; retry: boolean }
   | { t: 'cp'; i: number }               // Kurs-Einstufung, Frage i
 
-/** Schritttypen ab App 0.7.0; nach SOLUTION_AFTER Fehlversuchen gibt es „Lösung zeigen“ */
-export type NewStepType = 'fill' | 'bugline' | 'stepper' | 'gitgraph' | 'sequence' | 'estimate'
-export const NEW_STEP_TYPES: readonly NewStepType[] = ['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate']
+/** Schritttypen ab App 0.7.0 und 0.8.0; nach SOLUTION_AFTER Fehlversuchen gibt es „Lösung zeigen“ */
+export type NewStepType = 'fill' | 'bugline' | 'stepper' | 'gitgraph' | 'sequence' | 'estimate' | 'buckets' | 'terminal' | 'packet' | 'sim'
+export const NEW_STEP_TYPES: readonly NewStepType[] = ['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate', 'buckets', 'terminal', 'packet', 'sim']
 const isNew = (s: Step): s is { t: NewStepType; p: LessonStep } => (NEW_STEP_TYPES as readonly string[]).includes(s.t)
 
 const EXPLORE = new Set<Step['t']>(['cardSearch', 'doubling', 'name', 'predict', 'topology', 'sort', 'match', 'subnet', 'trace', ...NEW_STEP_TYPES])
@@ -191,6 +198,29 @@ export class SessionModel {
   // estimate
   estValue = 0
   estResult: 'high' | 'low' | null = null
+  // Schritte ab 0.8.0
+  // buckets: alle Elemente (gemischt), Element → Eimer, gewähltes Element, beim Prüfen richtige (gesperrt),
+  // beim letzten Prüfen falsche (zurück im Vorrat, ✗ bis zur nächsten Bewegung)
+  bkPool: string[] = []
+  bkPlace: Record<string, string> = {}
+  bkSel: string | null = null
+  bkLocked: string[] = []
+  bkWrong: string[] = []
+  // terminal: aktueller Turn (= Anzahl Turns, wenn fertig), Befehle des Turns (gemischt), falsche im Turn, zuletzt falscher
+  termTurn = 0
+  termOrder: string[] = []
+  termWrong: string[] = []
+  termLast: string | null = null
+  // packet: aktuelle Frage, richtig angetippte Felder, zuletzt falsch angetipptes, letzte beantwortete Frage, Feld-Info nach dem Lösen
+  pkAsk = 0
+  pkRight: string[] = []
+  pkWrong: string | null = null
+  pkLast: { ask: number; revealed: boolean } | null = null
+  pkInfo: string | null = null
+  // sim: Reglerstellung, gewählte Option, letztes Prüfen falsch (bis zur nächsten Änderung)
+  simIdx = 0
+  simChoice: string | null = null
+  simWrong = false
 
   // Ergebnis
   finished = false
@@ -238,6 +268,7 @@ export class SessionModel {
             case 'topology': if ((st.nodes ?? []).length > 0) this.steps.push({ t: 'topology', p: st }); return
             case 'sort': case 'match': case 'subnet': case 'trace':
             case 'fill': case 'bugline': case 'stepper': case 'gitgraph': case 'sequence': case 'estimate':
+            case 'buckets': case 'terminal': case 'packet': case 'sim':
               if (playable(st)) this.steps.push({ t: st.type, p: st })
               return
             case 'predict': if (st.question) this.steps.push({ t: 'predict', q: st.question }); return
@@ -342,6 +373,13 @@ export class SessionModel {
       this.seqPlaced = []; this.seqGood = null
     }
     if (p.estimate) { this.estValue = estStart(p.estimate); this.estResult = null }
+    if (p.buckets) {
+      this.bkPool = shuffleAway(p.buckets.items.map((x) => x.id), this.rng)
+      this.bkPlace = {}; this.bkSel = null; this.bkLocked = []; this.bkWrong = []
+    }
+    if (p.terminal) { this.termTurn = 0; this.initTurn(p) }
+    if (p.packet) { this.pkAsk = 0; this.pkRight = []; this.pkWrong = null; this.pkLast = null; this.pkInfo = null }
+    if (p.sim) { this.simIdx = simStart(p.sim); this.simChoice = null; this.simWrong = false }
   }
 
   /** Höchstzahl Versuche beim Halbieren: ⌈log2(n + 1)⌉ */
@@ -598,7 +636,7 @@ export class SessionModel {
     return c.t !== 'stepper' || this.stepperAsking
   }
 
-  /** Setzt die richtige Lösung ein; danach Erklärung und Weiter (stepper: nur den Wert dieses Frames) */
+  /** Setzt die richtige Lösung ein; danach Erklärung und Weiter (stepper: nur den Wert dieses Frames; terminal, packet: nur diesen Turn bzw. diese Frage) */
   reveal() {
     const c = this.current
     if (!c || !isNew(c) || !this.canReveal) return
@@ -621,6 +659,25 @@ export class SessionModel {
         break
       }
       case 'estimate': this.estValue = p.estimate!.answer; this.estResult = null; break
+      case 'buckets':
+        this.bkPlace = Object.fromEntries(p.buckets!.items.map((x) => [x.id, x.bucket]))
+        this.bkLocked = p.buckets!.items.map((x) => x.id); this.bkWrong = []; this.bkSel = null
+        break
+      case 'terminal':
+        // führt den richtigen Befehl aus (wandert in den Verlauf), danach der nächste Turn
+        this.termAdvance(p)
+        this.revealed = true
+        this.changed()
+        return
+      case 'packet':
+        this.pkAdvance(p, true)
+        this.changed()
+        return
+      case 'sim':
+        if (p.sim!.ask.pick) this.simIdx = simSolutionIndex(p.sim!)
+        else this.simChoice = p.sim!.ask.answer ?? null
+        this.simWrong = false
+        break
     }
     this.solved = true; this.revealed = true
     this.changed()
@@ -797,6 +854,118 @@ export class SessionModel {
     this.changed()
   }
 
+  // MARK: Schritte ab 0.8.0
+
+  // buckets
+  /** Vorrat in seiner (gemischten) Reihenfolge, ohne Einsortierte */
+  get bkAvailable(): string[] { return this.bkPool.filter((id) => this.bkPlace[id] === undefined) }
+  /** Kachel antippen: im Vorrat wählen (nochmal: abwählen), im Eimer zurück in den Vorrat; richtige sind gesperrt */
+  tapBucketItem(id: string) {
+    if (this.solved || this.bkLocked.includes(id) || !this.bkPool.includes(id)) return
+    if (this.bkPlace[id] !== undefined) {
+      const next = { ...this.bkPlace }
+      delete next[id]
+      this.bkPlace = next; this.bkSel = null; this.bkWrong = []
+    } else this.bkSel = this.bkSel === id ? null : id
+    this.changed()
+  }
+  /** Eimer antippen: die gewählte Kachel landet dort */
+  dropInBucket(p: LessonStep, bucket: string) {
+    if (this.solved || this.bkSel === null || !p.buckets?.buckets.some((b) => b.id === bucket)) return
+    this.bkPlace = { ...this.bkPlace, [this.bkSel]: bucket }
+    this.bkSel = null; this.bkWrong = []
+    this.changed()
+  }
+  get bucketsComplete(): boolean { return this.bkPool.length > 0 && this.bkAvailable.length === 0 }
+  /** Prüfen: richtige bleiben gesperrt liegen, falsche gehen zurück in den Vorrat (✗ + why); ein Fehler = 1 Fehlversuch */
+  checkBuckets(p: LessonStep) {
+    if (this.solved || !p.buckets || !this.bucketsComplete) return
+    const marks = bucketMarks(p.buckets, this.bkPlace)
+    const wrong = Object.keys(marks).filter((id) => !marks[id])
+    this.bkLocked = [...new Set([...this.bkLocked, ...Object.keys(marks).filter((id) => marks[id])])]
+    this.bkWrong = wrong; this.bkSel = null
+    if (wrong.length === 0) this.solved = true
+    else {
+      this.fail()
+      const next = { ...this.bkPlace }
+      for (const id of wrong) delete next[id]
+      this.bkPlace = next
+    }
+    this.changed()
+  }
+
+  // terminal
+  private initTurn(p: LessonStep) {
+    const turn = p.terminal?.turns[this.termTurn]
+    this.termOrder = turn ? shuffleAway(turn.options.map((o) => o.cmd), this.rng) : []
+    this.termWrong = []; this.termLast = null
+  }
+  /** Richtiger Befehl: in den Verlauf, nächster Turn (Fehler zählen neu); nach dem letzten gelöst */
+  private termAdvance(p: LessonStep) {
+    const n = p.terminal?.turns.length ?? 0
+    this.termTurn += 1; this.fails = 0; this.revealed = false
+    if (this.termTurn >= n) { this.solved = true; this.termWrong = []; this.termLast = null; this.termOrder = [] }
+    else this.initTurn(p)
+  }
+  /** Befehl antippen = ausführen. Falsch: Ausgabe mit ✗ und why, Befehl ausgegraut */
+  runCommand(p: LessonStep, cmd: string) {
+    const turn = p.terminal?.turns[this.termTurn]
+    if (this.solved || !turn || this.termWrong.includes(cmd)) return
+    const o = turn.options.find((x) => x.cmd === cmd)
+    if (!o) return
+    if (o.ok) this.termAdvance(p)
+    else { this.fail(); this.termWrong = [...this.termWrong, cmd]; this.termLast = cmd }
+    this.changed()
+  }
+
+  // packet
+  /** Frage beantwortet (oder Lösung gezeigt): Feld markieren, nächste Frage; nach der letzten gelöst */
+  private pkAdvance(p: LessonStep, revealed: boolean) {
+    const asks = p.packet?.asks ?? []
+    const ask = asks[this.pkAsk]
+    if (!ask) return
+    this.pkRight = [...this.pkRight.filter((x) => x !== ask.answer), ask.answer]
+    this.pkLast = { ask: this.pkAsk, revealed }
+    this.pkWrong = null; this.fails = 0; this.revealed = revealed
+    this.pkAsk += 1
+    if (this.pkAsk >= asks.length) this.solved = true
+  }
+  /** Feld antippen: beantwortet die aktuelle Frage; nach dem Lösen zeigt es die Notiz des Felds */
+  tapField(p: LessonStep, id: string) {
+    if (!p.packet || !p.packet.fields.some((f) => f.id === id)) return
+    if (this.solved) { this.pkInfo = this.pkInfo === id ? null : id; this.changed(); return }
+    const ask = p.packet.asks[this.pkAsk]
+    if (!ask) return
+    if (id === ask.answer) this.pkAdvance(p, false)
+    else { this.fail(); this.pkWrong = id; this.pkLast = null }
+    this.changed()
+  }
+
+  // sim
+  /** Regler auf Stellung `idx`; bleibt auch nach dem Lösen bedienbar */
+  setSim(p: LessonStep, idx: number) {
+    if (!p.sim) return
+    const n = Math.max(0, Math.min(p.sim.control.values.length - 1, Math.round(idx)))
+    if (n === this.simIdx) return
+    this.simIdx = n; this.simWrong = false
+    this.changed()
+  }
+  nudgeSim(p: LessonStep, dir: 1 | -1) { this.setSim(p, this.simIdx + dir) }
+  /** Option wählen (Frage mit `options`) */
+  chooseSim(p: LessonStep, option: string) {
+    if (this.solved || !p.sim?.ask.options?.includes(option)) return
+    this.simChoice = option; this.simWrong = false
+    this.changed()
+  }
+  canCheckSim(p: LessonStep): boolean { return p.sim?.ask.pick !== undefined || this.simChoice !== null }
+  /** Prüfen; ohne Änderung zählt ein erneutes Prüfen nicht als weiterer Versuch */
+  checkSim(p: LessonStep) {
+    if (this.solved || !p.sim || this.simWrong || !this.canCheckSim(p)) return
+    if (simRight(p.sim, this.simIdx, this.simChoice)) this.solved = true
+    else { this.fail(); this.simWrong = true }
+    this.changed()
+  }
+
   doubleN() { this.dn = this.dn * 2 + 1; this.presses += 1; this.lastOpDouble = true; this.changed() }
   jumpMillion() { this.dn = (1 << 20) - 1; this.presses += 1; this.lastOpDouble = false; this.changed() }
 
@@ -811,7 +980,9 @@ export class SessionModel {
       case 'subnet': return c.p.subnetAsk ? this.subnetSolved : this.subnetMoved
       case 'trace': return this.traceDone(c.p)
       case 'stepper': return this.stepperDone(c.p)
-      case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate': return this.solved
+      case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate':
+      case 'buckets': case 'terminal': case 'packet': case 'sim':
+        return this.solved
       default: return true
     }
   }

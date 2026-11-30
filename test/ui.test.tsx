@@ -17,7 +17,7 @@ const root = join(import.meta.dirname, '..', 'public', 'content')
 const ids = existsSync(join(root, 'sources.json'))
   ? (JSON.parse(readFileSync(join(root, 'sources.json'), 'utf8')) as { sources: string[] }).sources
   : ['sample']
-const load = async () => new Content(await readCandidates(fsReader(root), ids, '0.7.0'))
+const load = async () => new Content(await readCandidates(fsReader(root), ids, '0.8.0'))
 
 let mounted: Element | null = null
 /** Rendert die App neu; die vorige wird abgebaut, damit ihr Router nicht mithört. `hash` simuliert einen Deep Link. */
@@ -49,7 +49,8 @@ const click = (el: Element | null | undefined) => {
   act(() => { (el as HTMLElement).click() })
 }
 const NEW: string[] = ['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate']
-/** Löst einen Schritt ab 0.7.0 über das Modell, wie eine Person es täte (ohne „Lösung zeigen“) */
+const NEW08: string[] = ['buckets', 'terminal', 'packet', 'sim']
+/** Löst einen Schritt ab 0.7.0 bzw. 0.8.0 über das Modell, wie eine Person es täte (ohne „Lösung zeigen“) */
 function solveNew(S: SessionModel, p: LessonStep) {
   if (p.fill) { for (const id of fillIds(p.fill.code)) S.tapTile(p, p.fill.blanks.find((b) => b.id === id)!.answer); S.checkFill(p) }
   if (p.bugline) { S.selectLine(p.bugline.answer); S.checkLine(p) }
@@ -63,6 +64,17 @@ function solveNew(S: SessionModel, p: LessonStep) {
   if (p.gitgraph) { if (p.gitgraph.options) { S.pickGraph(p.gitgraph.answer!); S.checkGraph(p) } else S.runGraph(p) }
   if (p.sequence) { for (const m of p.sequence.messages) S.placeMessage(m.id); S.checkSequence(p) }
   if (p.estimate) { S.setEstimate(p, p.estimate.answer); S.checkEstimate(p) }
+  if (p.buckets) {
+    for (const it of p.buckets.items) { S.tapBucketItem(it.id); S.dropInBucket(p, it.bucket) }
+    S.checkBuckets(p)
+  }
+  if (p.terminal) for (const t of p.terminal.turns) S.runCommand(p, t.options.find((o) => o.ok)!.cmd)
+  if (p.packet) for (const a of p.packet.asks) S.tapField(p, a.answer)
+  if (p.sim) {
+    if (p.sim.ask.pick) S.setSim(p, p.sim.control.values.indexOf(p.sim.ask.pick[0]!))
+    else S.chooseSim(p, p.sim.ask.answer!)
+    S.checkSim(p)
+  }
 }
 const byText = (sel: string, text: string) =>
   [...document.querySelectorAll(sel)].find((e) => e.textContent?.includes(text))
@@ -100,7 +112,7 @@ describe('Oberfläche', () => {
         for (const n of [...document.querySelectorAll('.topo .node')]) click(n)
         const ask = byText('.foot .btn', 'Zur Frage')
         if (ask) { click(ask); click(document.querySelector('.topo .node')) }
-      } else if (st.t === 'fill' || st.t === 'bugline' || st.t === 'stepper' || st.t === 'gitgraph' || st.t === 'sequence' || st.t === 'estimate') {
+      } else if ('p' in st && (NEW.includes(st.t) || NEW08.includes(st.t))) {
         act(() => solveNew(S, st.p))
       } else if (st.t === 'q' || st.t === 'predict' || st.t === 'check') {
         const q = S.question(st)!
@@ -159,12 +171,13 @@ describe('Oberfläche', () => {
                 break
               }
               case 'fill': case 'bugline': case 'stepper': case 'gitgraph': case 'sequence': case 'estimate':
+              case 'buckets': case 'terminal': case 'packet': case 'sim':
                 solveNew(S!, st.p)
                 break
               default: break
             }
           })
-          if ('p' in st && NEW.includes(st.t)) expect(S!.exploreReady, `${sid}/${li} ${st.t}`).toBe(true)
+          if ('p' in st && (NEW.includes(st.t) || NEW08.includes(st.t))) expect(S!.exploreReady, `${sid}/${li} ${st.t}`).toBe(true)
           act(() => { if (st.t === 'cp') S!.cpAnswer(false); else S!.next() })
         }
         expect(S!.atEnd, `${sid}/${li}`).toBe(true)
@@ -316,7 +329,7 @@ describe('Oberfläche', () => {
   })
 
   it('spielt die Beispiel-Lektion mit sort, match, subnet und trace über Maus und Tastatur', async () => {
-    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.7.0'))
+    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.8.0'))
     const E = new Engine(C, new MemoryKV())
     mount(E)
     const li = C.section('demo').lessons.findIndex((L) => L.steps?.some((s) => s.type === 'trace'))
@@ -438,7 +451,7 @@ describe('Oberfläche', () => {
   })
 
   it('spielt die Beispiel-Lektion mit den Schritten ab 0.7.0 über Maus und Tastatur', async () => {
-    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.7.0'))
+    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.8.0'))
     const E = new Engine(C, new MemoryKV())
     mount(E)
     const li = C.section('demo').lessons.findIndex((L) => L.steps?.some((s) => s.type === 'fill'))
@@ -592,11 +605,158 @@ describe('Oberfläche', () => {
     expect(document.body.textContent).toContain('lektion abgeschlossen')
   })
 
-  it('Rundgang: die Schritte ab 0.7.0 lassen sich einzeln öffnen', async () => {
-    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.7.0'))
+  it('spielt die Beispiel-Lektion mit den Schritten ab 0.8.0 über Maus und Tastatur', async () => {
+    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.8.0'))
     const E = new Engine(C, new MemoryKV())
     mount(E)
-    for (const t of NEW) {
+    const li = C.section('demo').lessons.findIndex((L) => L.steps?.some((s) => s.type === 'buckets'))
+    act(() => E.startSection('lesson', 'demo', li))
+    const S = E.session!
+    expect(S.steps.map((s) => s.t)).toEqual([...NEW08, 'q'])
+    const foot = () => document.querySelector<HTMLButtonElement>('.foot .btn:last-child')!
+    const reveal = () => byText('.foot .btn', 'Lösung zeigen')
+    for (let guard = 0; guard < 20 && !S.atEnd; guard++) {
+      const st = S.current!
+      const p = 'p' in st ? st.p : undefined
+      switch (st.t) {
+        case 'buckets': {
+          const b = p!.buckets!
+          const tile = (id: string) => byText('.bkpool .bktile', b.items.find((x) => x.id === id)!.text)!
+          const head = (bid: string) => [...document.querySelectorAll<HTMLButtonElement>('.bkhead')][b.buckets.findIndex((x) => x.id === bid)]!
+          expect(document.querySelectorAll('.bucket').length).toBe(b.buckets.length)
+          expect(foot().textContent).toBe('Erst alles einsortieren')
+          expect(head('tcp').disabled).toBe(true)
+          // alles in den ersten Eimer: per Maus (Kachel, dann Eimer) und per Tastatur (Ziffer Kachel, Ziffer Eimer)
+          click(tile(S.bkAvailable[0]!))
+          expect(document.querySelector('.bktile.sel')).not.toBeNull()
+          click(head(b.buckets[0]!.id))
+          while (S.bkAvailable.length > 0) { key('1'); key('1') }
+          expect(foot().textContent).toBe('Prüfen')
+          // im Eimer antippen nimmt zurück
+          click(document.querySelector('.bkitems .bktile.placed'))
+          expect(S.bkAvailable).toHaveLength(1)
+          key('1'); key('1')
+          key('Enter')
+          const wrong = b.items.filter((x) => x.bucket !== b.buckets[0]!.id)
+          expect(S.fails).toBe(1)
+          expect(document.querySelectorAll('.bkpool .bktile.wrong').length).toBe(wrong.length)
+          expect(document.querySelectorAll('.bkitems .bktile.right').length).toBe(b.items.length - wrong.length)
+          expect(document.querySelector('.hint')?.textContent).toContain(wrong[0]!.why!)
+          expect(document.querySelector('.hint')?.textContent).toContain('✗')
+          // richtig einsortieren
+          for (const it of wrong) { click(tile(it.id)); click(head(it.bucket)) }
+          expect(document.querySelector('.bkpool .bktile.wrong')).toBeNull()
+          key('Enter')
+          expect(S.solved).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain(p!.explain!)
+          break
+        }
+        case 'terminal': {
+          const t = p!.terminal!
+          expect(document.querySelector('.term .langtag')?.textContent).toBe('bash')
+          expect(document.body.textContent).toContain(t.intro!)
+          expect(foot().disabled).toBe(true)
+          expect(foot().textContent).toBe('Erst den richtigen Befehl wählen')
+          // Turn 1: zwei falsche (Ziffer und Klick), dann Lösung zeigen
+          const wrong0 = t.turns[0]!.options.filter((o) => !o.ok)
+          key(String(S.termOrder.indexOf(wrong0[0]!.cmd) + 1))
+          expect(document.querySelector('.hint')?.textContent).toContain(wrong0[0]!.why!)
+          expect(document.querySelector('.hint .term')?.textContent).toContain(wrong0[0]!.out.split('\n')[0]!)
+          expect(document.querySelector<HTMLButtonElement>('.termopt.wrong')?.disabled).toBe(true)
+          expect(reveal()).toBeUndefined()
+          click(byText('.termopt', wrong0[1]!.cmd))
+          key('Enter') // Enter löst „Lösung zeigen“ nie aus
+          expect(S.termTurn).toBe(0)
+          click(reveal())
+          expect(S.termTurn).toBe(1)
+          const log = () => document.querySelector('.term[role=log]')!.textContent!
+          expect(log()).toContain(`${t.prompt} ${t.turns[0]!.options.find((o) => o.ok)!.cmd}`)
+          expect(log()).toContain(`# ${t.turns[0]!.after}`)
+          expect(document.body.textContent).toContain(t.turns[1]!.task)
+          // Turn 2: richtig per Klick
+          click(byText('.termopt', t.turns[1]!.options.find((o) => o.ok)!.cmd))
+          expect(S.solved).toBe(true)
+          expect(S.revealed).toBe(false)
+          expect(log()).toContain('Connection refused')
+          expect(document.querySelector('.solved')?.textContent).toContain(p!.explain!)
+          break
+        }
+        case 'packet': {
+          const k = p!.packet!
+          expect(document.querySelectorAll('.pkfield').length).toBe(k.fields.length)
+          expect(document.querySelector('.pkruler')?.textContent).toContain('31')
+          expect(foot().textContent).toBe('Erst das Feld antippen')
+          const fieldEl = (id: string) => document.querySelectorAll<HTMLButtonElement>('.pkfield')[k.fields.findIndex((f) => f.id === id)]!
+          // Kürzel im Feld, voller Name für Screenreader und als Tooltip
+          expect(fieldEl('ver').getAttribute('aria-label')).toContain('Version: 4, 4 Bit')
+          expect(fieldEl('ver').title).toBe('Version')
+          for (let a = 0; a < k.asks.length; a++) {
+            const ask = k.asks[a]!
+            expect(document.body.textContent).toContain(ask.q)
+            const wrongId = k.fields.find((f) => f.id !== ask.answer)!.id
+            click(fieldEl(wrongId))
+            expect(document.querySelector('.pkfield.wrong .pkmk')?.textContent).toBe('✗')
+            expect(document.querySelector('.hint')?.textContent).toContain(`Das ist ${k.fields.find((f) => f.id === wrongId)!.label}.`)
+            const target = fieldEl(ask.answer)
+            target.focus(); key('Enter', target)
+            act(() => target.click())
+            expect(fieldEl(ask.answer).classList.contains('right')).toBe(true)
+            expect(fieldEl(ask.answer).getAttribute('aria-label')).toContain('richtig')
+            if (ask.why && a < k.asks.length - 1) expect(document.querySelector('.solved')?.textContent).toContain(ask.why)
+          }
+          expect(S.solved).toBe(true)
+          expect(document.querySelector('.solved')?.textContent).toContain(p!.explain!)
+          click(fieldEl('ttl'))
+          expect(document.querySelector('.comment')?.textContent).toContain(k.fields.find((f) => f.id === 'ttl')!.note!)
+          break
+        }
+        case 'sim': {
+          const s = p!.sim!
+          const val = () => document.querySelector('.simval')?.textContent
+          expect(val()).toBe(s.control.values[0])
+          expect(document.querySelectorAll('.simbar').length).toBe(s.metrics.filter((m) => m.max).length)
+          expect(document.querySelector<HTMLElement>('.simbar > i')!.style.width).toBe(`${s.states[0]!.values.tp}%`)
+          expect(document.querySelector('.comment')?.textContent).toBe(s.states[0]!.text)
+          key('Enter')
+          expect(document.querySelector('.hint')?.textContent).toContain('Noch nicht – probier den Regler aus.')
+          key('Enter') // ohne Änderung kein weiterer Versuch
+          expect(S.fails).toBe(1)
+          key('ArrowRight')
+          expect(val()).toBe(s.control.values[1])
+          expect(document.querySelector('.hint')).toBeNull()
+          expect(document.body.textContent).toContain('0,6') // Dezimalkomma
+          click(document.querySelector('[aria-label="mehr"]'))
+          click(document.querySelector('[aria-label="weniger"]'))
+          key('Enter')
+          expect(S.fails).toBe(2)
+          click(reveal())
+          expect(val()).toBe(s.ask.pick![0])
+          expect(document.querySelector('.solved')?.textContent).toContain('lösung')
+          expect(document.querySelector('.solved')?.textContent).toContain(s.ask.why!)
+          key('ArrowRight') // Regler bleibt bedienbar
+          expect(S.simIdx).toBe(s.control.values.indexOf(s.ask.pick![0]!) + 1)
+          break
+        }
+        case 'q': {
+          const q = S.question(st)!
+          click(document.querySelectorAll('.opt')[S.perm.indexOf(Q.answerIndex(q)!)])
+          click(byText('.foot .btn', 'Prüfen'))
+          break
+        }
+        default: break
+      }
+      expect(S.exploreReady || st.t === 'q').toBe(true)
+      key('Enter')
+    }
+    expect(S.atEnd).toBe(true)
+    expect(document.body.textContent).toContain('lektion abgeschlossen')
+  })
+
+  it('Rundgang: die Schritte ab 0.7.0 und 0.8.0 lassen sich einzeln öffnen', async () => {
+    const C = new Content(await readCandidates(fsReader(root), ['sample'], '0.8.0'))
+    const E = new Engine(C, new MemoryKV())
+    mount(E)
+    for (const t of [...NEW, ...NEW08]) {
       act(() => E.startShowcase(t))
       expect(E.session!.steps.map((s) => s.t)).toEqual([t])
       expect(document.querySelector('.session')?.textContent).toContain(`· ${t}`)

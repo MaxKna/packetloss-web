@@ -27,9 +27,10 @@ Node 22 oder neuer.
 | `src/kernel/engine.ts` | Event-Replay, Scheduler, Stufen, Streak, XP, Heute-Plan, Lektionsfreigabe (Port von `Engine.swift`) |
 | `src/kernel/session.ts` | Lektion, Wiederholung, Kurs-Einstufung (Port von `SessionModel.swift`) |
 | `src/kernel/steps.ts`, `subnet.ts` | Erkunden-Schritte ab 0.5.0 (`sort`, `match`, `subnet`, `trace`) und ab 0.7.0 (`fill`, `bugline`, `stepper`, `gitgraph`, `sequence`, `estimate`): was darstellbar ist, Mischen, Lösungslogik, Git-Layout, Rasten beim Schätzen; IPv4-Subnetz-Rechnung |
+| `src/kernel/steps08.ts` | Erkunden-Schritte ab 0.8.0 (`buckets`, `terminal`, `packet`, `sim`): was darstellbar ist, Paket-Raster, Kürzel, Simulationswerte |
 | `src/kernel/store.ts` | Ereignisse und AppState, localStorage, Sicherung |
 | `src/kernel/palette.ts` | Farben hell/dunkel aus `Theme.swift` |
-| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan (`Topology.tsx`, auch für `trace`), neue Schritte (`Steps.tsx`, `CodeSteps.tsx`, `GitGraph.tsx`), Geräte-Piktogramme, Illustrationen; `router.ts` hält Tab, Pfad und Session im Browser-Verlauf (Hash) |
+| `src/ui/` | Tabs Heute, Kurse, Gedächtnis, Einstellungen, Session, Netzplan (`Topology.tsx`, auch für `trace`), neue Schritte (`Steps.tsx`, `CodeSteps.tsx`, `GitGraph.tsx`, `Steps08.tsx`), Geräte-Piktogramme, Illustrationen; `router.ts` hält Tab, Pfad und Session im Browser-Verlauf (Hash) |
 | `public/content/` | Inhalte, die mit ausgeliefert werden. Eingecheckt ist nur `sample/`. |
 | `deploy/` | Dockerfile, nginx-Konfiguration und Server-Compose |
 | `tools/` | Inhalte synchronisieren, `sources.json` schreiben, Deploy |

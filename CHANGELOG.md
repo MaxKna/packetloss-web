@@ -4,6 +4,20 @@ Alle nennenswerten Änderungen an der Web-App. Format nach [Keep a Changelog](ht
 
 Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den Inhalten für beide gilt: Web 0.4.0 stellt dasselbe dar wie iOS 0.4.0. Reine Web-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.0] – 2026-11-30
+
+Vier weitere Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.8.0"`; ältere Apps überspringen sie.
+
+### Hinzugefügt
+- `buckets` (Kategorien): Kacheln aus dem Vorrat in 2–4 Kategorien sortieren. Kachel antippen wählt sie, dann die Kategorie antippen; einsortierte antippen nimmt sie zurück. „Prüfen“ (erst, wenn alles einsortiert ist) lässt richtige mit ✓ gesperrt liegen und schickt falsche mit ✗ und Begründung zurück in den Vorrat. Bei 3–4 Kategorien stehen sie auf schmalen Bildschirmen untereinander. Tastatur: 1–9 wählt Kachel n, danach legt 1–4 sie in Kategorie n.
+- `terminal` (Terminal): ein Problem Befehl für Befehl untersuchen. Dunkles Terminalfeld (auch im hellen Modus) mit Verlauf der richtigen Befehle, ihrer Ausgabe und Kommentaren (`#`); darunter Aufgabe und Befehle zur Wahl. Ein falscher Befehl zeigt seine Ausgabe mit ✗ und Begründung und wird ausgegraut. Tastatur: 1–4 führt Befehl n aus.
+- `packet` (Paket zerlegen): Kopf eines Pakets als Raster (Felder proportional zur Breite, schmale mit Kürzel, voller Name als Tooltip und für Screenreader, optional Bit-Lineal). Fragen nacheinander, Feld antippen: richtig bleibt ✓ markiert, falsch zeigt ✗ und „Das ist …“ mit Notiz. Mit `hide` erscheinen die Feldnamen erst nach richtiger Antwort. Nach dem Lösen zeigt Antippen die Details eines Felds. Tastatur: Tab und Enter.
+- `sim` (Simulation): Regler mit Rasten und −/+, je Stellung Messwerte (deutsch formatiert) mit Balken; die Balken bewegen sich kurz animiert, bei „Bewegung reduzieren“ ohne Animation. Frage entweder mit Antworten zur Wahl oder „Regler auf die richtige Stelle stellen und prüfen“. Der Regler bleibt nach dem Lösen bedienbar. Tastatur: ←/→ bewegt den Regler, 1–4 wählt eine Antwort.
+- „Lösung zeigen“ nach 2 falschen Versuchen wie bei den Schritten ab 0.7.0; bei `terminal` und `packet` je Befehl bzw. Frage (führt den richtigen Befehl aus bzw. markiert das Feld).
+- Alle vier werden nicht bewertet, Weiter erst nach dem Lösen, ab Fortgeschritten fallen sie beim Überspringen weg. Schritte, die die App nicht darstellen kann (etwa kein oder zwei richtige Befehle, Feld passt nicht ins Raster, Zustände passen nicht zum Regler), überspringt sie.
+- Rundgang: Kategorien, Terminal, Paket zerlegen und Simulation nach Schätzen.
+- Beispielpaket: neue Lektion „Netz untersuchen“ mit je einem Schritt der vier Typen (`minApp` 0.8.0).
+
 ## [0.7.0] – 2026-11-30
 
 Sechs neue Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.7.0"`; ältere Apps überspringen sie.

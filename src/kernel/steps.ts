@@ -1,9 +1,10 @@
 // Prüfung und Lösungslogik der Erkunden-Schritte ab App 0.5.0 (sort, match, subnet, trace)
-// und ab App 0.7.0 (fill, bugline, stepper, gitgraph, sequence, estimate).
+// und ab App 0.7.0 (fill, bugline, stepper, gitgraph, sequence, estimate); ab 0.8.0 siehe steps08.ts.
 // Die strenge Prüfung macht tools/validate-content.js im App-Repo; hier nur, was die Darstellung braucht.
 // Ein Schritt, der das nicht erfüllt, wird übersprungen wie ein unbekannter Typ.
 
 import type { EstimateSpec, GitGraph, LessonStep } from './content'
+import { playable08 } from './steps08'
 import { parseIPv4 } from './subnet'
 
 export const SUBNET_MIN = 8, SUBNET_MAX = 30
@@ -87,11 +88,12 @@ export function playable(p: LessonStep): boolean {
         && (e.step === undefined || e.step > 0) && (e.decimals === undefined || (e.decimals >= 0 && e.decimals <= 2))
         && estInWindow(e, estSnap(e, e.answer))
     }
+    case 'buckets': case 'terminal': case 'packet': case 'sim': return playable08(p)
     default: return true
   }
 }
 
-/** Nach so vielen falschen Versuchen erscheint „Lösung zeigen“ (nur Schritte ab 0.7.0) */
+/** Nach so vielen falschen Versuchen erscheint „Lösung zeigen“ (nur Schritte ab 0.7.0; terminal, packet: je Turn bzw. Frage) */
 export const SOLUTION_AFTER = 2
 
 // MARK: Code (fill, bugline, stepper)
