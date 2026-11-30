@@ -149,7 +149,7 @@ describe('Oberfläche', () => {
       })
     }
     expect(lessons).toBeGreaterThan(0)
-  })
+  }, 60_000) // läuft über alle Inhalte, wächst mit jedem Abschnitt
 
   it('Einstufung und Wiederholung rendern', async () => {
     const C = await load()
