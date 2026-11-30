@@ -532,6 +532,8 @@ export class SessionModel {
     this.sortOrder = r; this.sortSel = x!; this.sortResult = null
     this.changed()
   }
+  /** Ziehen: Eintrag `id` auf den Platz von `target`, die anderen rücken */
+  dragSort(id: string, target: string) { this.moveSortTo(this.sortOrder.indexOf(id), this.sortOrder.indexOf(target)) }
   checkSort(p: LessonStep) {
     if (this.sortSolved) return
     this.sortResult = sortMarks(this.sortOrder, (p.sortItems ?? []).map((x) => x.id))
@@ -565,6 +567,12 @@ export class SessionModel {
     }
     this.matchPairs = next
     this.changed()
+  }
+  /** Ziehen: rechtes Element auf ein linkes = paaren wie Antippen links, dann rechts (bestehende Paare beider werden gelöst) */
+  dragPair(left: string, rid: string) {
+    if (this.matchSolved || this.matchPairs[left] === rid || !this.matchRight.includes(rid)) return
+    this.matchSel = left
+    this.tapRight(rid)
   }
   /** Nummer eines Paars (1, 2 …) nach der Reihenfolge links, für Farbe und Beschriftung */
   pairNumber(p: LessonStep, left: string): number | undefined {
@@ -703,6 +711,12 @@ export class SessionModel {
     this.fillSel = rest.find((id) => this.fillVals[id] === null) ?? null
     this.changed()
   }
+  /** Ziehen: Baustein auf Lücke `blank` = Lücke wählen, dann Baustein antippen (überschreibt) */
+  dropTile(p: LessonStep, text: string, blank: string) {
+    if (this.solved || !p.fill || !(blank in this.fillVals) || this.fillMarks?.[blank] === true) return
+    this.fillSel = blank
+    this.tapTile(p, text)
+  }
   /** Gewählte Lücke leeren (Tastatur) */
   clearBlank() {
     if (this.solved || this.fillSel === null || this.fillVals[this.fillSel] === null) return
@@ -816,6 +830,28 @@ export class SessionModel {
     this.seqPlaced = this.seqPlaced.filter((x) => x !== id); this.seqGood = null
     this.changed()
   }
+  /**
+   * Ziehen: Nachricht auf Platz `slot` (Index im Diagramm) oder mit null zurück in den Vorrat.
+   * Leerer Platz: wie Antippen, also der nächste freie Platz (Plätze bleiben lückenlos).
+   * Belegter Platz: die verdrängte Nachricht geht dorthin, woher die gezogene kam (anderer Platz = tauschen, Vorrat = zurück).
+   */
+  dropMessage(p: LessonStep, id: string, slot: number | null) {
+    const q = p.sequence
+    if (this.solved || !q || !this.seqPool.includes(id)) return
+    if (slot === null) { this.unplaceMessage(id); return }
+    const there = this.seqSlots(p)[slot]
+    if (there === undefined || there === id || (there !== null && q.fixed.includes(there))) return
+    if (there === null) {
+      this.seqPlaced = this.seqPlaced.filter((x) => x !== id)
+      this.placeMessage(id)
+      return
+    }
+    const next = [...this.seqPlaced], from = next.indexOf(id)
+    next[next.indexOf(there)] = id
+    if (from >= 0) next[from] = there
+    this.seqPlaced = next; this.seqGood = null
+    this.changed()
+  }
   get seqComplete(): boolean { return this.seqPool.length > 0 && this.seqPlaced.length === this.seqPool.length }
   /** Prüfen: ab der ersten falschen Position gehen alle nicht fixen Nachrichten zurück */
   checkSequence(p: LessonStep) {
@@ -875,6 +911,14 @@ export class SessionModel {
     this.bkPlace = { ...this.bkPlace, [this.bkSel]: bucket }
     this.bkSel = null; this.bkWrong = []
     this.changed()
+  }
+  /** Ziehen: Kachel in Eimer `bucket` = Kachel wählen, dann Eimer antippen; `null` = zurück in den Vorrat */
+  dragBucketItem(p: LessonStep, id: string, bucket: string | null) {
+    if (this.solved || this.bkLocked.includes(id) || !this.bkPool.includes(id)) return
+    if (bucket === null) { if (this.bkPlace[id] !== undefined) this.tapBucketItem(id); return }
+    if (this.bkPlace[id] === bucket || !p.buckets?.buckets.some((b) => b.id === bucket)) return
+    this.bkSel = id
+    this.dropInBucket(p, bucket)
   }
   get bucketsComplete(): boolean { return this.bkPool.length > 0 && this.bkAvailable.length === 0 }
   /** Prüfen: richtige bleiben gesperrt liegen, falsche gehen zurück in den Vorrat (✗ + why); ein Fehler = 1 Fehlversuch */

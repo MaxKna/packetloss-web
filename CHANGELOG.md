@@ -4,6 +4,22 @@ Alle nennenswerten Änderungen an der Web-App. Format nach [Keep a Changelog](ht
 
 Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den Inhalten für beide gilt: Web 0.4.0 stellt dasselbe dar wie iOS 0.4.0. Reine Web-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.1] – 2026-11-30
+
+### Hinzugefügt
+- Ziehen und Ablegen in den Erkunden-Schritten, mit Finger, Maus und Stift (Pointer-Events), zusätzlich zum Tippen; Tippen, Tastatur und Screenreader bleiben unverändert.
+  - `sort`: Eintrag auf eine andere Position ziehen, die anderen rücken.
+  - `buckets`: Kachel aus dem Vorrat oder einem Eimer in einen Eimer oder zurück in den Vorrat ziehen.
+  - `sequence`: Nachricht aus dem Vorrat oder von einem Platz auf einen Platz ziehen oder zurück in den Vorrat. Auf einen leeren Platz: wie Antippen der nächste freie Platz. Auf einen belegten Platz: die verdrängte Nachricht geht dorthin, woher die gezogene kam (anderer Platz = tauschen, Vorrat = zurück in den Vorrat). Feste Nachrichten nehmen nichts an.
+  - `fill`: Baustein in eine Lücke ziehen (überschreibt, Bausteine bleiben mehrfach nutzbar).
+  - `match`: rechtes Element auf ein linkes ziehen bildet das Paar; bestehende Paare der beiden werden gelöst.
+- Ziehen beginnt ab 8 px Bewegung, ohne Halten; ein kurzes Tippen bleibt Tippen. Ziehbare Elemente scrollen beim Wischen nicht, außerhalb davon scrollt die Seite wie gewohnt. Das gezogene Element folgt dem Zeiger mit Schatten, mögliche Ziele sind gestrichelt umrandet, das Ziel darunter kräftig. Loslassen außerhalb eines Ziels oder Esc legt nichts ab. Keine Animation beim Ablegen.
+- Gesperrte Elemente (richtig geprüft, feste Nachrichten, gelöster Schritt) sind nicht ziehbar. Fehlerzähler, Prüfen und „Lösung zeigen“ wie bisher.
+
+### Geändert
+- `sort` nutzte bisher HTML5-Drag-and-drop, das auf Touch-Geräten nicht funktionierte; jetzt derselbe Mechanismus wie in den anderen Schritten.
+- Bedienhinweise über diesen Schritten nennen das Ziehen und sind 13 px groß.
+
 ## [0.8.0] – 2026-11-30
 
 Vier weitere Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.8.0"`; ältere Apps überspringen sie.

@@ -4,6 +4,7 @@ import type { LessonStep } from '../kernel/content'
 import type { SessionModel } from '../kernel/session'
 import { fmtSim, packetLayout, packetRuler, shortLabel, simBar, termPrompt } from '../kernel/steps08'
 import { Header, Solved } from './Steps'
+import { useDrag } from './drag'
 
 // MARK: buckets
 
@@ -13,16 +14,19 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
   const label = (id: string) => b.buckets.find((x) => x.id === id)?.label ?? id
   const sel = S.bkSel
   const wrong = S.bkWrong.map(item)
+  // Ziehen: Kachel (Vorrat oder Eimer) auf einen Eimer oder zurück in den Vorrat (`pool`)
+  const d = useDrag((id, t) => S.dragBucketItem(step, id, t === 'pool' ? null : t),
+    (id, t) => (t === 'pool' ? S.bkPlace[id] !== undefined : S.bkPlace[id] !== t))
   return (
     <>
       <Header step={step} tag="entdecken · kategorien" color={color} />
-      <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>kachel antippen, dann die kategorie · einsortierte antippen nimmt sie zurück</p>
+      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>kachel antippen, dann die kategorie, oder hineinziehen · einsortierte antippen nimmt sie zurück</p>
       <div class={`bkgrid n${b.buckets.length}`}>
         {b.buckets.map((bk, i) => {
           const inside = S.bkPool.filter((id) => S.bkPlace[id] === bk.id)
           const target = sel !== null && !S.solved
           return (
-            <div key={bk.id} class={`bucket ${target ? 'target' : ''}`} role="group" aria-label={bk.label}
+            <div key={bk.id} class={`bucket ${target ? 'target' : ''} ${d.tgtClass(bk.id)}`} role="group" aria-label={bk.label} {...d.tgt(bk.id)}
               style={target ? { borderColor: color } : undefined}
               onClick={() => { if (target) S.dropInBucket(step, bk.id) }}>
               <button type="button" class="bkhead" disabled={!target}
@@ -38,7 +42,8 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
                 {inside.map((id) => {
                   const it = item(id), locked = S.bkLocked.includes(id)
                   return (
-                    <button key={id} type="button" class={`bktile ${locked ? 'right' : 'placed'}`} disabled={locked || S.solved}
+                    <button key={id} type="button" class={`bktile ${locked ? 'right' : 'placed'} ${d.srcClass(id, !locked && !S.solved)}`} disabled={locked || S.solved}
+                      {...d.src(id, !locked && !S.solved)}
                       aria-label={`${it.text}, in ${bk.label}${locked ? ', richtig' : '. Zurücknehmen'}`}
                       onClick={(e) => { e.stopPropagation(); S.tapBucketItem(id) }}>
                       <span class="grow">{it.text}</span>{locked && <span class="okc mono" aria-hidden="true">✓</span>}
@@ -55,12 +60,14 @@ export function BucketsView({ S, step, color }: { S: SessionModel; step: LessonS
           {wrong.map((it) => <span key={it.id}><span class="badc mono" aria-hidden="true">✗ </span>{it.text}: {it.why ?? 'Gehört woanders hin.'}</span>)}
         </div>
       )}
-      {!S.solved && S.bkAvailable.length > 0 && (
-        <div class="wrap bkpool" role="group" aria-label="Noch einzusortieren">
+      {!S.solved && (S.bkAvailable.length > 0 || d.drag !== null) && (
+        <div class={`wrap bkpool ${d.tgtClass('pool')}`} role="group" aria-label="Noch einzusortieren" {...d.tgt('pool')}>
+          {S.bkAvailable.length === 0 && <span class="droppool mono muted">zurück in den vorrat</span>}
           {S.bkAvailable.map((id, i) => {
             const it = item(id), on = sel === id, bad = S.bkWrong.includes(id)
             return (
-              <button key={id} type="button" class={`bktile ${on ? 'sel' : ''} ${bad ? 'wrong' : ''}`} aria-pressed={on}
+              <button key={id} type="button" class={`bktile ${on ? 'sel' : ''} ${bad ? 'wrong' : ''} ${d.srcClass(id, true)}`} aria-pressed={on}
+                {...d.src(id, true)}
                 style={on ? { borderColor: color, boxShadow: `0 0 0 1px ${color}` } : undefined}
                 aria-label={`${it.text}${bad ? ', war falsch' : ''}`}
                 aria-keyshortcuts={sel === null && i < 9 ? String(i + 1) : undefined}

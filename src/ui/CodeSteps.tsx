@@ -5,6 +5,7 @@ import type { LessonStep } from '../kernel/content'
 import type { SessionModel } from '../kernel/session'
 import { codeLines, fillIds, fillParts, stepperChanged } from '../kernel/steps'
 import { Header, Solved } from './Steps'
+import { useDrag } from './drag'
 
 /** Rahmen für Code: Sprach-Etikett oben rechts, waagerecht scrollbar */
 export function CodeBox({ lang, children, label }: { lang?: string; children: ComponentChildren; label?: string }) {
@@ -35,10 +36,12 @@ export function FillView({ S, step, color }: { S: SessionModel; step: LessonStep
   const marks = S.fillMarks
   const wrong = marks ? order.filter((id) => marks[id] === false) : []
   const hints = wrong.map((id) => ({ id, n: order.indexOf(id) + 1, hint: f.blanks.find((b) => b.id === id)?.hint })).filter((x) => x.hint)
+  // Ziehen: Baustein (Quelle = sein Text) auf eine Lücke; geprüfte richtige nehmen nichts an
+  const d = useDrag((t, blank) => S.dropTile(step, t, blank), (t, blank) => marks?.[blank] !== true && S.fillVals[blank] !== t)
   return (
     <>
       <Header step={step} tag="entdecken · code-lücke" color={color} />
-      <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>lücke wählen, dann einen baustein antippen · nochmal antippen leert</p>
+      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>lücke wählen, dann einen baustein antippen, oder ihn in die lücke ziehen · nochmal antippen leert</p>
       <CodeBox lang={step.lang}>
         {codeLines(f.code).map((line, i) => (
           <div key={i} class="cl">
@@ -49,7 +52,8 @@ export function FillView({ S, step, color }: { S: SessionModel; step: LessonStep
                 const ok = marks?.[id] === true, bad = marks?.[id] === false && v === null
                 const sel = S.fillSel === id && !S.solved
                 return (
-                  <button key={j} type="button" class={`blankbox ${v === null ? 'empty' : 'filled'} ${sel ? 'sel' : ''} ${ok ? 'right' : ''} ${bad ? 'wrong' : ''}`}
+                  <button key={j} type="button" class={`blankbox ${v === null ? 'empty' : 'filled'} ${sel ? 'sel' : ''} ${ok ? 'right' : ''} ${bad ? 'wrong' : ''} ${d.tgtClass(id)}`}
+                    {...(S.solved || ok ? {} : d.tgt(id))}
                     style={sel ? { borderColor: color, boxShadow: `0 0 0 1px ${color}` } : undefined}
                     disabled={S.solved || ok} aria-pressed={sel}
                     aria-label={`Lücke ${n}: ${v ?? 'leer'}${ok ? ', richtig' : bad ? ', falsch' : ''}`}
@@ -71,7 +75,8 @@ export function FillView({ S, step, color }: { S: SessionModel; step: LessonStep
       {!S.solved && (
         <div class="wrap" role="group" aria-label="Bausteine">
           {f.tiles.map((t, i) => (
-            <button key={t} type="button" class="token" onClick={() => S.tapTile(step, t)} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}>
+            <button key={t} type="button" class={`token ${d.srcClass(t, true)}`} {...d.src(t, true)}
+              onClick={() => S.tapTile(step, t)} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}>
               {i < 9 && <span class="key desk" aria-hidden="true">{i + 1}</span>}{t}
             </button>
           ))}

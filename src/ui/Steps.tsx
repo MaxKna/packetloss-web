@@ -1,10 +1,11 @@
 // Erkunden-Schritte ab App 0.5.0: sort, match, subnet, trace. Nicht bewertet; Weiter erst, wenn gelöst.
 import type { ComponentChildren } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import type { LessonStep, TopoNode } from '../kernel/content'
 import type { SessionModel } from '../kernel/session'
 import { estToPos, subnetRange } from '../kernel/steps'
 import { useK } from './ctx'
+import { useDrag } from './drag'
 import { Callout, H2, Inline, Tag2 } from './bits'
 import { DeviceGlyph } from './Devices'
 import { NetPlan, type NodeLook } from './Topology'
@@ -40,7 +41,7 @@ export function Solved({ explain, note, revealed, label, children }: {
 export function SortView({ S, step, color }: { S: SessionModel; step: LessonStep; color: string }) {
   const text = (id: string) => step.sortItems?.find((x) => x.id === id)?.text ?? id
   const list = useRef<HTMLOListElement>(null)
-  const [drag, setDrag] = useState<number | null>(null)
+  const d = useDrag((id, target) => S.dragSort(id, target), (id, target) => id !== target)
   // Nach dem Verschieben bleibt der Fokus auf dem bewegten Eintrag
   useEffect(() => {
     if (!S.sortSel) return
@@ -53,19 +54,15 @@ export function SortView({ S, step, color }: { S: SessionModel; step: LessonStep
   return (
     <>
       <Header step={step} tag="entdecken · reihenfolge" color={color} />
-      <p class="mono muted desk" style={{ fontSize: '12px', margin: 0 }}>anklicken und mit ↑ ↓ verschieben, oder ziehen</p>
-      <p class="mono muted mob" style={{ fontSize: '12px', margin: 0 }}>antippen und mit den pfeilen verschieben</p>
+      <p class="mono muted desk" style={{ fontSize: '13px', margin: 0 }}>anklicken und mit ↑ ↓ verschieben, oder ziehen</p>
+      <p class="mono muted mob" style={{ fontSize: '13px', margin: 0 }}>antippen und mit den pfeilen verschieben, oder ziehen</p>
       <ol class="sortlist" ref={list}>
         {S.sortOrder.map((id, i) => {
           const sel = S.sortSel === id
           const mark = res ? (res[i] ? 'right' : 'wrong') : ''
           return (
-            <li key={id} class={`sortitem ${sel ? 'sel' : ''} ${mark} ${drag === i ? 'dragging' : ''}`}
-              draggable={!S.sortSolved}
-              onDragStart={(e) => { setDrag(i); e.dataTransfer?.setData('text/plain', id) }}
-              onDragOver={(e) => { if (drag !== null) e.preventDefault() }}
-              onDrop={(e) => { e.preventDefault(); if (drag !== null) S.moveSortTo(drag, i); setDrag(null) }}
-              onDragEnd={() => setDrag(null)}>
+            <li key={id} class={`sortitem ${sel ? 'sel' : ''} ${mark} ${d.srcClass(id, !S.sortSolved)} ${d.tgtClass(id)}`}
+              {...d.src(id, !S.sortSolved)} {...d.tgt(id)}>
               <button type="button" class="sortmain" data-id={id} disabled={S.sortSolved} aria-pressed={sel}
                 aria-description={res ? (res[i] ? 'richtige Stelle' : 'falsche Stelle') : undefined}
                 aria-keyshortcuts="ArrowUp ArrowDown"
@@ -106,18 +103,20 @@ export function MatchView({ S, step, color }: { S: SessionModel; step: LessonSte
   const right = (rid: string) => pairs.find((p) => p.id === rid)?.right ?? rid
   const ownerOf = (rid: string) => Object.keys(S.matchPairs).find((l) => S.matchPairs[l] === rid)
   const paired = Object.keys(S.matchPairs).length
+  // Ziehen: rechtes Element auf ein linkes
+  const d = useDrag((rid, left) => S.dragPair(left, rid), (rid, left) => S.matchPairs[left] !== rid)
   return (
     <>
       <Header step={step} tag="entdecken · zuordnen" color={color} />
-      <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>erst links wählen, dann rechts · nochmal antippen löst</p>
+      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>erst links wählen, dann rechts · oder rechts nach links ziehen · nochmal antippen löst</p>
       <div class="match">
         <div class="col matchcol" role="group" aria-label="Links">
           {pairs.map((p) => {
             const num = S.pairNumber(step, p.id), sel = S.matchSel === p.id, wrong = S.matchWrong.includes(p.id)
             const c = num ? pairColor(num) : undefined
             return (
-              <button key={p.id} type="button" class={`mitem ${sel ? 'sel' : ''} ${wrong ? 'wrong' : ''} ${S.matchSolved ? 'right' : ''}`}
-                disabled={S.matchSolved} aria-pressed={sel}
+              <button key={p.id} type="button" class={`mitem ${sel ? 'sel' : ''} ${wrong ? 'wrong' : ''} ${S.matchSolved ? 'right' : ''} ${d.tgtClass(p.id)}`}
+                disabled={S.matchSolved} aria-pressed={sel} {...d.tgt(p.id)}
                 aria-description={num ? `Paar ${num} mit ${right(S.matchPairs[p.id]!)}` : wrong ? 'falsch gepaart' : undefined}
                 style={c && !S.matchSolved ? { borderColor: c } : undefined}
                 onClick={() => S.tapLeft(p.id)}>
@@ -132,8 +131,8 @@ export function MatchView({ S, step, color }: { S: SessionModel; step: LessonSte
             const owner = ownerOf(rid), num = owner ? S.pairNumber(step, owner) : undefined
             const c = num ? pairColor(num) : undefined
             return (
-              <button key={rid} type="button" class={`mitem ${S.matchSolved ? 'right' : ''} ${S.matchSel !== null && !owner ? 'target' : ''}`}
-                disabled={S.matchSolved} aria-description={num ? `Paar ${num}` : undefined}
+              <button key={rid} type="button" class={`mitem ${S.matchSolved ? 'right' : ''} ${S.matchSel !== null && !owner ? 'target' : ''} ${d.srcClass(rid, !S.matchSolved)}`}
+                disabled={S.matchSolved} aria-description={num ? `Paar ${num}` : undefined} {...d.src(rid, !S.matchSolved)}
                 style={c && !S.matchSolved ? { borderColor: c } : undefined}
                 onClick={() => S.tapRight(rid)}>
                 {num !== undefined && <span class="badge mono" style={{ background: S.matchSolved ? 'var(--ok)' : c }}>{num}</span>}
@@ -287,6 +286,10 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
   const at = (i: number) => `${((i + 0.5) / n) * 100}%`
   const slots = S.seqSlots(step)
   const firstFree = slots.indexOf(null)
+  // Ziehen: Ziele sind die nicht fixen Plätze (`s<i>`) und der Vorrat (`pool`)
+  const slotOf = (t: string) => (t === 'pool' ? null : Number(t.slice(1)))
+  const d = useDrag((id, t) => S.dropMessage(step, id, slotOf(t)),
+    (id, t) => (t === 'pool' ? S.seqPlaced.includes(id) : slots[slotOf(t)!] !== id))
   const arrow = (id: string) => {
     const m = msg(id), a = col(m.from), b = col(m.to)
     const lo = Math.min(a, b), hi = Math.max(a, b)
@@ -302,7 +305,7 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
   return (
     <>
       <Header step={step} tag="entdecken · ablaufdiagramm" color={color} />
-      <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>nachricht antippen legt sie auf den nächsten platz · gelegte antippen nimmt sie zurück</p>
+      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>nachricht antippen legt sie auf den nächsten platz, oder auf einen platz ziehen · gelegte antippen nimmt sie zurück</p>
       <div class="seq" role="group" aria-label="Ablaufdiagramm">
         <div class="seqhead">
           {q.actors.map((a, i) => <span key={a.id} class="seqactor" style={{ left: at(i) }}>{a.label}</span>)}
@@ -315,7 +318,8 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
             const num = <span class="seqnum mono tnum" aria-hidden="true">{i + 1}</span>
             if (id === null) {
               return (
-                <div key={`e${i}`} class={`seqrow empty ${i === firstFree ? 'next' : ''}`} style={i === firstFree ? { borderColor: color } : undefined}>
+                <div key={`e${i}`} class={`seqrow empty ${i === firstFree ? 'next' : ''} ${d.tgtClass(`s${i}`)}`} style={i === firstFree ? { borderColor: color } : undefined}
+                  {...(S.solved ? {} : d.tgt(`s${i}`))}>
                   {num}<span class="seqlane"><span class="mono faint" style={{ fontSize: '12px' }}>{i === firstFree ? 'nächster platz' : 'frei'}</span></span>
                 </div>
               )
@@ -325,19 +329,22 @@ export function SequenceView({ S, step, color }: { S: SessionModel; step: Lesson
             const inner = <>{num}<span class="seqlane">{arrow(id)}</span>{fixed && <span class="seqfix mono" aria-hidden="true">fest</span>}{right && <span class="seqfix mono okc" aria-hidden="true">✓</span>}</>
             return fixed || S.solved
               ? <div key={id} class={`seqrow ${fixed ? 'fixed' : ''} ${right ? 'right' : ''}`} aria-label={desc}>{inner}</div>
-              : <button key={id} type="button" class="seqrow placed" aria-label={`${desc}. Zurücknehmen`} onClick={() => S.unplaceMessage(id)}>{inner}</button>
+              : <button key={id} type="button" class={`seqrow placed ${d.srcClass(id, true)} ${d.tgtClass(`s${i}`)}`} aria-label={`${desc}. Zurücknehmen`}
+                {...d.src(id, true)} {...d.tgt(`s${i}`)} onClick={() => S.unplaceMessage(id)}>{inner}</button>
           })}
         </div>
       </div>
       {!S.solved && S.seqGood !== null && (
         <div class="hint" role="status">{S.seqGood === 0 ? 'Schon die erste stimmt nicht.' : `Bis Nachricht ${S.seqGood} stimmt es.`}</div>
       )}
-      {!S.solved && S.seqAvailable.length > 0 && (
-        <div class="seqpool" role="group" aria-label="Nachrichten">
+      {!S.solved && (S.seqAvailable.length > 0 || d.drag !== null) && (
+        <div class={`seqpool ${d.tgtClass('pool')}`} role="group" aria-label="Nachrichten" {...d.tgt('pool')}>
+          {S.seqAvailable.length === 0 && <span class="droppool mono muted">zurück in den vorrat</span>}
           {S.seqAvailable.map((id, i) => {
             const m = msg(id)
             return (
-              <button key={id} type="button" class="seqtile" aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} onClick={() => S.placeMessage(id)}>
+              <button key={id} type="button" class={`seqtile ${d.srcClass(id, true)}`} aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
+                {...d.src(id, true)} onClick={() => S.placeMessage(id)}>
                 {i < 9 && <span class="key desk" aria-hidden="true">{i + 1}</span>}
                 <span class="col grow" style={{ gap: '2px' }}>
                   <span>{m.text}</span>

@@ -447,8 +447,7 @@ b, strong { font-weight: 600; }
 .sortitem.sel { border: 2px solid var(--ink); margin: -1px; }
 .sortitem.right { border-color: var(--ok); background: var(--okSoft); }
 .sortitem.wrong { border-color: var(--bad); background: var(--badSoft); }
-.sortitem.dragging { opacity: .5; }
-.sortitem[draggable=true] .sortmain { cursor: grab; }
+.sortitem.dnd .sortmain { cursor: grab; }
 .sortmain { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 12px; padding: 12px 14px; font-size: 15px; border-radius: 10px; }
 .sortmain:disabled { cursor: default; }
 .sortmain .num { font-size: 12px; color: var(--muted); width: 14px; }
@@ -669,3 +668,13 @@ button.cl:disabled { cursor: default; }
   .bkgrid.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .bkgrid.n4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+/* MARK: Ziehen und Ablegen (ab 0.8.1) */
+/* Ziehbare Elemente: Finger zieht statt zu scrollen, kein Markieren; außerhalb davon scrollt senkrechtes Wischen */
+.dnd { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.dnd.lifted { position: relative; z-index: 30; cursor: grabbing; box-shadow: 0 8px 20px rgba(0, 0, 0, .22); opacity: .96; }
+/* Mögliche Ziele gestrichelt, das Ziel unter dem Zeiger kräftig */
+.dropok { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.dropover { outline-style: solid; outline-width: 3px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); }
+.droppool { display: block; padding: 10px; text-align: center; font-size: 13px; }
+.bkpool.dropok, .seqpool.dropok { border-radius: 10px; min-height: 44px; }
