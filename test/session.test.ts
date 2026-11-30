@@ -75,7 +75,7 @@ describe('Lektion', () => {
     E.startSection('lesson', 'a')
     const S = E.session!
     expect(S.steps.map((s) => s.t)).toEqual(['check', 'cardSearch', 'q'])
-    expect(S.perm).toEqual([0, 1]) // feste Reihenfolge
+    expect([...S.perm].sort()).toEqual([0, 1]) // gemischt wie jede Frage, Antwort folgt der Mischung
     expect(S.canSkip).toBe(true)
     answer(S, true)
     expect(S.ok).toBe(true)
