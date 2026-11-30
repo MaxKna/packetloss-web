@@ -6,6 +6,9 @@ Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den In
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- Demo-Modus: Einstellungen → „Schritttypen ansehen“ startet einen Rundgang mit je einem echten Beispiel pro Schritttyp (Einstufungsfrage, Namenskarten, Karten suchen, Verdoppeln, Vorhersage, Netzplan, Paketweg, Reihenfolge, Zuordnen, Subnetz-Rechner, Abfrage), einzeln oder alle nacheinander. Jeder Schritt lässt sich überspringen; Antworten ändern den Lernstand nicht.
+
 ## [0.6.0] – 2026-11-30
 
 ### Geändert

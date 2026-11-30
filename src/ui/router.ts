@@ -42,7 +42,7 @@ export function parseHash(hash: string, E: Engine): Loc | null {
 /** Rückfrage vor dem Verlassen einer laufenden Session. Am Ende der Session ohne Rückfrage. */
 export function confirmLeave(E: Engine): boolean {
   const S = E.session
-  if (!S || S.atEnd) return true
+  if (!S || S.atEnd || S.kind === 'showcase') return true   // Rundgang: nichts geht verloren
   return window.confirm('Session verlassen?\n\nBereits beantwortete Abfragen bleiben gewertet, der Rest dieser Session entfällt.')
 }
 

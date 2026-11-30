@@ -5,6 +5,7 @@ import { Fmt } from '../kernel/content'
 import { brandTint, pathTint } from '../kernel/palette'
 import { BackupError, budgetChoices, parseBackup } from '../kernel/store'
 import { appVersion } from '../kernel/version'
+import { showcaseItems } from '../kernel/session'
 import { useE, useTint } from './ctx'
 import { BrandMark, Btn, CodeBlock, Eyebrow, Inline, Label2, Note } from './bits'
 import { TabPage, confirmReset } from './Page'
@@ -97,7 +98,27 @@ function LearnSection() {
         <button type="button" role="switch" class="toggle" aria-checked={demo} aria-label="Demo-Modus"
           style={demo ? { background: 'var(--accent)' } : undefined} onClick={() => E.setDemo(!demo)} />
       </label>
+      {demo && <ShowcaseList />}
       <Note text="Beide Einstellungen gelten nur für diesen Browser." />
+    </div>
+  )
+}
+
+/** Demo-Modus: jeden Schritttyp mit einem echten Beispiel ansehen, ohne Bewertung */
+function ShowcaseList() {
+  const E = useE()
+  const items = showcaseItems(E.C).map((x) => x.item)
+  if (items.length === 0) return null
+  return (
+    <div class="stack8">
+      <span style={{ fontSize: '15px', fontWeight: 600 }}>Schritttypen ansehen</span>
+      <div class="wrap" role="group" aria-label="Schritttypen ansehen">
+        <button type="button" class="pill" onClick={() => E.startShowcase()}>Alle nacheinander</button>
+        {items.map((it) => (
+          <button key={it.type} type="button" class="pill" onClick={() => E.startShowcase(it.type)}>{it.label}</button>
+        ))}
+      </div>
+      <Note text="Je ein Beispiel aus den Lektionen. Antworten zählen nicht für den Lernstand." />
     </div>
   )
 }
