@@ -4,10 +4,21 @@ Alle nennenswerten Änderungen an der Web-App. Format nach [Keep a Changelog](ht
 
 Die Versionsnummer folgt dem Funktionsstand der iOS-App, weil `minApp` in den Inhalten für beide gilt: Web 0.4.0 stellt dasselbe dar wie iOS 0.4.0. Reine Web-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
-## [Unveröffentlicht]
+## [0.7.0] – 2026-11-30
+
+Sechs neue Erkunden-Schritte. Inhalte, die sie nutzen, setzen `minApp: "0.7.0"`; ältere Apps überspringen sie.
 
 ### Hinzugefügt
-- Demo-Modus: Einstellungen → „Schritttypen ansehen“ startet einen Rundgang mit je einem echten Beispiel pro Schritttyp (Einstufungsfrage, Namenskarten, Karten suchen, Verdoppeln, Vorhersage, Netzplan, Paketweg, Reihenfolge, Zuordnen, Subnetz-Rechner, Abfrage), einzeln oder alle nacheinander. Jeder Schritt lässt sich überspringen; Antworten ändern den Lernstand nicht.
+- `fill` (Code-Lücke): Lücken im Code mit Bausteinen füllen. Die erste leere Lücke ist gewählt, ein Baustein füllt sie und die Auswahl springt weiter; gefüllte Lücke antippen wählt sie, nochmal antippen leert sie. Bausteine sind mehrfach verwendbar. „Prüfen“ markiert richtige Lücken (✓, bleiben stehen) und leert falsche (✗) mit ihrem Hinweis. Tastatur: 1–9 setzt Baustein n ein, ←/→ wechselt die Lücke, Rücktaste leert sie.
+- `bugline` (Fehler finden): die fehlerhafte Zeile antippen und prüfen. Falsch: Zeile ✗ und Hinweis aus `notes` oder „Diese Zeile ist in Ordnung.“; richtig: Zeile ✓, darunter „So stimmt es:“ mit `fix`. Tastatur: ↑/↓ wählt die Zeile.
+- `stepper` (Schritt für Schritt): Code Zeile für Zeile mit Variablentabelle (geänderte Werte hervorgehoben), optional Aufrufstapel und Kommentar. Frames mit Frage zeigen „?“ und Werte zur Auswahl; „Nächster Schritt“ erst nach der richtigen Wahl. „Zurück“ blättert, beantwortete Werte bleiben. Tastatur: 1–4 wählt, ←/→ blättert.
+- `gitgraph` (Git-Graph): Commits auf Spuren, Branch-Etiketten, „HEAD →“. Mit Optionen eine Vorhersage (Ergebnis-Karten, falsche mit Begründung), ohne Optionen „Ausführen“ von vorher nach nachher. Tastatur: 1–4 wählt ein Ergebnis.
+- `sequence` (Ablaufdiagramm): Nachrichten zwischen Akteuren in die richtige Reihenfolge legen. Antippen legt auf den nächsten freien Platz, gelegte antippen nimmt zurück. „Prüfen“ schickt ab der ersten falschen Stelle alles zurück („Bis Nachricht n stimmt es.“). Tastatur: 1–9 legt, Rücktaste nimmt die letzte zurück.
+- `estimate` (Schätzen): Regler (linear oder logarithmisch, rastet auf `step` bzw. zwei gültige Ziffern) mit −/+ und Toleranzfenster; „Zu hoch“ / „Zu niedrig“, richtig mit „Genau: …“. Tastatur: ←/→ ein Rastschritt.
+- „Lösung zeigen“: Nach 2 falschen Versuchen in einem dieser Schritte (stepper: im selben Frame) erscheint ein zweiter Knopf, der die Lösung einsetzt und die Erklärung zeigt. Enter löst ihn nie aus.
+- Alle sechs werden nicht bewertet, Weiter erst nach dem Lösen, ab Fortgeschritten fallen sie beim Überspringen weg. Schritte, die die App nicht darstellen kann (etwa Lücke ohne Antwort, Zeile außerhalb des Codes, unbekannter Akteur), überspringt sie.
+- Demo-Modus: Einstellungen → „Schritttypen ansehen“ startet einen Rundgang mit je einem echten Beispiel pro Schritttyp (Einstufungsfrage, Namenskarten, Karten suchen, Verdoppeln, Vorhersage, Netzplan, Paketweg, Reihenfolge, Zuordnen, Subnetz-Rechner, Code-Lücke, Fehler finden, Schritt für Schritt, Git-Graph, Ablaufdiagramm, Schätzen, Abfrage), einzeln oder alle nacheinander. Jeder Schritt lässt sich überspringen; Antworten ändern den Lernstand nicht.
+- Beispielpaket: neue Lektion „Code und Abläufe“ mit je einem Schritt der sechs Typen (`minApp` 0.7.0).
 
 ## [0.6.0] – 2026-11-30
 

@@ -1,6 +1,6 @@
 {
  "section": "demo",
- "version": 2,
+ "version": 3,
  "atoms": [
   {
    "id": "demo-vergleich",
@@ -103,6 +103,60 @@
       }
      ],
      "explain": "Innerhalb des Netzes klappt alles. Der Weg nach draußen führt über den Router."
+    }
+   ]
+  },
+  {
+   "id": "demo-merge",
+   "rev": 1,
+   "status": "draft",
+   "source": "ai",
+   "concept": "Ein Merge-Commit führt zwei Entwicklungslinien zusammen und hat deshalb zwei Eltern.",
+   "title": "Was ein Merge-Commit ist",
+   "requires": [],
+   "variants": [
+    {
+     "id": "a",
+     "kind": "recall",
+     "type": "choice",
+     "prompt": "Wie viele Eltern hat ein Merge-Commit, der zwei Branches zusammenführt?",
+     "options": [
+      {
+       "id": "a",
+       "text": "zwei",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "einen",
+       "why": "Einen Elter hat ein gewöhnlicher Commit. Der Merge hängt an beiden Linien."
+      },
+      {
+       "id": "c",
+       "text": "keinen",
+       "why": "Keine Eltern hat nur der allererste Commit eines Repos."
+      }
+     ],
+     "explain": "Der Merge-Commit hängt an der Spitze beider Branches, deshalb hat er zwei Eltern."
+    },
+    {
+     "id": "b",
+     "kind": "transfer",
+     "type": "choice",
+     "prompt": "Nach dem Merge von feature in main: Wohin zeigt feature?",
+     "options": [
+      {
+       "id": "a",
+       "text": "auf den alten Commit",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "auf den Merge-Commit",
+       "why": "Der Merge bewegt nur den Branch, auf dem du stehst, hier main."
+      }
+     ],
+     "explain": "Nur der aktuelle Branch rückt auf den Merge-Commit. feature bleibt, wo es war."
     }
    ]
   }
@@ -325,6 +379,337 @@
      "type": "quiz",
      "atoms": [
       "demo-router"
+     ]
+    }
+   ]
+  },
+  {
+   "index": 2,
+   "steps": [
+    {
+     "type": "fill",
+     "title": "Die Abbruchbedingung",
+     "lead": "Setz die fehlenden Teile ein.",
+     "lang": "py",
+     "code": "def fak(n):\n    if n {{a}} 1:\n        return 1\n    return n * fak({{b}})",
+     "blanks": [
+      {
+       "id": "a",
+       "answer": "<=",
+       "hint": "Auch fak(0) soll enden."
+      },
+      {
+       "id": "b",
+       "answer": "n - 1",
+       "hint": "Jeder Aufruf muss dem Abbruch näher kommen."
+      }
+     ],
+     "tiles": [
+      "<=",
+      ">=",
+      "n - 1",
+      "n + 1",
+      "n"
+     ],
+     "explain": "Ohne Abbruch ruft sich fak endlos selbst auf. Mit n - 1 wird n bei jedem Aufruf kleiner, bis die Bedingung greift."
+    },
+    {
+     "type": "bugline",
+     "title": "Wo ist der Fehler?",
+     "lead": "Die Schleife soll alle Werte addieren. Tipp die fehlerhafte Zeile an.",
+     "lang": "py",
+     "code": "summe = 0\nfor i in range(1, len(werte)):\n    summe += werte[i]\nprint(summe)",
+     "answer": 2,
+     "notes": {
+      "1": "Mit 0 anzufangen ist richtig: Noch nichts addiert.",
+      "3": "Addieren ist richtig – nur welche i kommen hier an?",
+      "4": "Die Ausgabe ist richtig, nur die Summe darin nicht."
+     },
+     "fix": "for i in range(len(werte)):",
+     "explain": "range(1, …) beginnt bei Index 1, werte[0] fehlt in der Summe."
+    },
+    {
+     "type": "stepper",
+     "title": "Die Summe wächst",
+     "lead": "Geh den Code Zeile für Zeile durch.",
+     "lang": "py",
+     "code": "summe = 0\nfor x in [3, 5, 2]:\n    summe += x",
+     "vars": [
+      "x",
+      "summe"
+     ],
+     "frames": [
+      {
+       "line": 1,
+       "values": {
+        "x": "–",
+        "summe": "0"
+       },
+       "text": "summe beginnt bei 0."
+      },
+      {
+       "line": 3,
+       "values": {
+        "x": "3",
+        "summe": "3"
+       },
+       "text": "Erste Runde: x ist 3, also 0 + 3."
+      },
+      {
+       "line": 3,
+       "values": {
+        "x": "5",
+        "summe": "8"
+       },
+       "ask": {
+        "var": "summe",
+        "options": [
+         "5",
+         "8",
+         "15"
+        ],
+        "answer": "8"
+       }
+      },
+      {
+       "line": 3,
+       "values": {
+        "x": "2",
+        "summe": "10"
+       },
+       "ask": {
+        "var": "summe",
+        "options": [
+         "2",
+         "10",
+         "12"
+        ],
+        "answer": "10",
+        "why": "8 + 2 = 10"
+       }
+      }
+     ],
+     "explain": "Die Variable trägt das Zwischenergebnis von Runde zu Runde."
+    },
+    {
+     "type": "gitgraph",
+     "title": "Was macht der Merge?",
+     "lead": "Du stehst auf main und mergst feature.",
+     "before": {
+      "commits": [
+       {
+        "id": "A",
+        "lane": "main"
+       },
+       {
+        "id": "B",
+        "lane": "main",
+        "parents": [
+         "A"
+        ]
+       },
+       {
+        "id": "C",
+        "lane": "feature",
+        "parents": [
+         "A"
+        ],
+        "msg": "Login-Seite"
+       }
+      ],
+      "refs": {
+       "main": "B",
+       "feature": "C"
+      },
+      "head": "main"
+     },
+     "commands": [
+      "git merge feature"
+     ],
+     "options": [
+      {
+       "id": "o1",
+       "graph": {
+        "commits": [
+         {
+          "id": "A",
+          "lane": "main"
+         },
+         {
+          "id": "B",
+          "lane": "main",
+          "parents": [
+           "A"
+          ]
+         },
+         {
+          "id": "C",
+          "lane": "feature",
+          "parents": [
+           "A"
+          ],
+          "msg": "Login-Seite"
+         },
+         {
+          "id": "M",
+          "lane": "main",
+          "parents": [
+           "B",
+           "C"
+          ]
+         }
+        ],
+        "refs": {
+         "main": "M",
+         "feature": "C"
+        },
+        "head": "main"
+       }
+      },
+      {
+       "id": "o2",
+       "graph": {
+        "commits": [
+         {
+          "id": "A",
+          "lane": "main"
+         },
+         {
+          "id": "B",
+          "lane": "main",
+          "parents": [
+           "A"
+          ]
+         },
+         {
+          "id": "C'",
+          "lane": "feature",
+          "parents": [
+           "B"
+          ],
+          "msg": "Login-Seite"
+         }
+        ],
+        "refs": {
+         "main": "B",
+         "feature": "C'"
+        },
+        "head": "feature"
+       },
+       "why": "So sähe ein Rebase von feature auf main aus. Ein Merge schreibt keine Commits um."
+      },
+      {
+       "id": "o3",
+       "graph": {
+        "commits": [
+         {
+          "id": "A",
+          "lane": "main"
+         },
+         {
+          "id": "B",
+          "lane": "main",
+          "parents": [
+           "A"
+          ]
+         },
+         {
+          "id": "C",
+          "lane": "feature",
+          "parents": [
+           "A"
+          ],
+          "msg": "Login-Seite"
+         }
+        ],
+        "refs": {
+         "main": "C",
+         "feature": "C"
+        },
+        "head": "main"
+       },
+       "why": "Vorspulen geht nur, wenn main keine eigenen Commits hat. Hier hat main schon B, das ginge so verloren."
+      }
+     ],
+     "answer": "o1",
+     "explain": "Der Merge-Commit M hat zwei Eltern: B und C. feature bleibt, wo es war; nur main rückt auf M."
+    },
+    {
+     "type": "sequence",
+     "title": "Der TLS-Handshake",
+     "lead": "Leg die Nachrichten in die richtige Reihenfolge (TLS 1.3, vereinfacht).",
+     "actors": [
+      {
+       "id": "c",
+       "label": "Browser"
+      },
+      {
+       "id": "s",
+       "label": "Server"
+      }
+     ],
+     "messages": [
+      {
+       "id": "m1",
+       "from": "c",
+       "to": "s",
+       "text": "ClientHello mit Schlüsselanteil"
+      },
+      {
+       "id": "m2",
+       "from": "s",
+       "to": "c",
+       "text": "ServerHello mit Schlüsselanteil"
+      },
+      {
+       "id": "m3",
+       "from": "s",
+       "to": "c",
+       "text": "Zertifikat und Signatur"
+      },
+      {
+       "id": "m4",
+       "from": "s",
+       "to": "c",
+       "text": "Finished vom Server"
+      },
+      {
+       "id": "m5",
+       "from": "c",
+       "to": "s",
+       "text": "Finished vom Browser"
+      },
+      {
+       "id": "m6",
+       "from": "c",
+       "to": "s",
+       "text": "Verschlüsselte HTTP-Anfrage"
+      }
+     ],
+     "fixed": [
+      "m1"
+     ],
+     "explain": "Beide Seiten schicken ihren Schlüsselanteil gleich in der ersten Nachricht mit, ab dem ServerHello ist alles verschlüsselt. Das Zertifikat mit Signatur zeigt, dass der Server der ist, der er vorgibt zu sein. Nach beiden Finished fließen die Daten."
+    },
+    {
+     "type": "estimate",
+     "title": "Wie oft halbieren?",
+     "lead": "Binäre Suche in einer sortierten Liste mit 1 000 000 Einträgen.",
+     "prompt": "Wie viele Vergleiche braucht sie höchstens?",
+     "min": 1,
+     "max": 1000000,
+     "scale": "log",
+     "unit": "Vergleiche",
+     "answer": 20,
+     "tolerance": {
+      "factor": 1.5
+     },
+     "explain": "2^20 ≈ 1 Million: Nach 20 Halbierungen bleibt ein Eintrag."
+    },
+    {
+     "type": "quiz",
+     "atoms": [
+      "demo-merge"
      ]
     }
    ]

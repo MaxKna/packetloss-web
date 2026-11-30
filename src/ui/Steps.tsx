@@ -1,14 +1,15 @@
 // Erkunden-Schritte ab App 0.5.0: sort, match, subnet, trace. Nicht bewertet; Weiter erst, wenn gelöst.
+import type { ComponentChildren } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import type { LessonStep, TopoNode } from '../kernel/content'
 import type { SessionModel } from '../kernel/session'
-import { subnetRange } from '../kernel/steps'
+import { estToPos, subnetRange } from '../kernel/steps'
 import { useK } from './ctx'
 import { Callout, H2, Inline, Tag2 } from './bits'
 import { DeviceGlyph } from './Devices'
 import { NetPlan, type NodeLook } from './Topology'
 
-function Header({ step, tag, color }: { step: LessonStep; tag: string; color: string }) {
+export function Header({ step, tag, color }: { step: LessonStep; tag: string; color: string }) {
   return (
     <>
       <Tag2 text={tag} color={color} />
@@ -18,11 +19,17 @@ function Header({ step, tag, color }: { step: LessonStep; tag: string; color: st
   )
 }
 
-/** Erklärung nach dem Lösen, darunter die optionale Notiz */
-function Solved({ explain, note }: { explain?: string; note?: string }) {
+/** Erklärung nach dem Lösen, darunter die optionale Notiz. `revealed`: Lösung wurde gezeigt statt gefunden. */
+export function Solved({ explain, note, revealed, label, children }: {
+  explain?: string; note?: string; revealed?: boolean; label?: string; children?: ComponentChildren
+}) {
   return (
     <>
-      <div class="solved" role="status"><span class="okc mono" style={{ fontWeight: 600 }}>✓ richtig</span>{explain && <span>{explain}</span>}</div>
+      <div class="solved" role="status">
+        <span class={`${revealed ? 'ink2' : 'okc'} mono`} style={{ fontWeight: 600 }}>{revealed ? 'lösung' : (label ?? '✓ richtig')}</span>
+        {children}
+        {explain && <span>{explain}</span>}
+      </div>
       {note && <Callout>{note}</Callout>}
     </>
   )
@@ -268,3 +275,130 @@ export function TraceView({ S, step, color }: { S: SessionModel; step: LessonSte
     </>
   )
 }
+
+// MARK: sequence (ab 0.7.0)
+
+export function SequenceView({ S, step, color }: { S: SessionModel; step: LessonStep; color: string }) {
+  const q = step.sequence!
+  const n = q.actors.length
+  const col = (id: string) => q.actors.findIndex((a) => a.id === id)
+  const label = (id: string) => q.actors.find((a) => a.id === id)?.label ?? id
+  const msg = (id: string) => q.messages.find((m) => m.id === id)!
+  const at = (i: number) => `${((i + 0.5) / n) * 100}%`
+  const slots = S.seqSlots(step)
+  const firstFree = slots.indexOf(null)
+  const arrow = (id: string) => {
+    const m = msg(id), a = col(m.from), b = col(m.to)
+    const lo = Math.min(a, b), hi = Math.max(a, b)
+    const left = ((lo + 0.5) / n) * 100, right = 100 - ((hi + 0.5) / n) * 100
+    const leftHalf = (lo + hi + 1) / 2 / n <= 0.5
+    return (
+      <>
+        <span class="seqtext" style={leftHalf ? { left: `${left}%`, right: 0, textAlign: 'left' } : { left: 0, right: `${right}%`, textAlign: 'right' }}>{m.text}</span>
+        <span class={`seqarrow ${b < a ? 'rtl' : ''}`} style={{ left: `${left}%`, right: `${right}%` }} />
+      </>
+    )
+  }
+  return (
+    <>
+      <Header step={step} tag="entdecken · ablaufdiagramm" color={color} />
+      <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>nachricht antippen legt sie auf den nächsten platz · gelegte antippen nimmt sie zurück</p>
+      <div class="seq" role="group" aria-label="Ablaufdiagramm">
+        <div class="seqhead">
+          {q.actors.map((a, i) => <span key={a.id} class="seqactor" style={{ left: at(i) }}>{a.label}</span>)}
+        </div>
+        <div class="seqbody">
+          {q.actors.map((a, i) => <span key={a.id} class="lifeline" style={{ left: `calc(var(--gut) + (100% - var(--gut)) * ${(i + 0.5) / n})` }} aria-hidden="true" />)}
+          {slots.map((id, i) => {
+            const fixed = id !== null && q.fixed.includes(id)
+            const right = S.solved
+            const num = <span class="seqnum mono tnum" aria-hidden="true">{i + 1}</span>
+            if (id === null) {
+              return (
+                <div key={`e${i}`} class={`seqrow empty ${i === firstFree ? 'next' : ''}`} style={i === firstFree ? { borderColor: color } : undefined}>
+                  {num}<span class="seqlane"><span class="mono faint" style={{ fontSize: '12px' }}>{i === firstFree ? 'nächster platz' : 'frei'}</span></span>
+                </div>
+              )
+            }
+            const m = msg(id)
+            const desc = `${i + 1}: ${m.text}, ${label(m.from)} an ${label(m.to)}${fixed ? ', fest' : ''}`
+            const inner = <>{num}<span class="seqlane">{arrow(id)}</span>{fixed && <span class="seqfix mono" aria-hidden="true">fest</span>}{right && <span class="seqfix mono okc" aria-hidden="true">✓</span>}</>
+            return fixed || S.solved
+              ? <div key={id} class={`seqrow ${fixed ? 'fixed' : ''} ${right ? 'right' : ''}`} aria-label={desc}>{inner}</div>
+              : <button key={id} type="button" class="seqrow placed" aria-label={`${desc}. Zurücknehmen`} onClick={() => S.unplaceMessage(id)}>{inner}</button>
+          })}
+        </div>
+      </div>
+      {!S.solved && S.seqGood !== null && (
+        <div class="hint" role="status">{S.seqGood === 0 ? 'Schon die erste stimmt nicht.' : `Bis Nachricht ${S.seqGood} stimmt es.`}</div>
+      )}
+      {!S.solved && S.seqAvailable.length > 0 && (
+        <div class="seqpool" role="group" aria-label="Nachrichten">
+          {S.seqAvailable.map((id, i) => {
+            const m = msg(id)
+            return (
+              <button key={id} type="button" class="seqtile" aria-keyshortcuts={i < 9 ? String(i + 1) : undefined} onClick={() => S.placeMessage(id)}>
+                {i < 9 && <span class="key desk" aria-hidden="true">{i + 1}</span>}
+                <span class="col grow" style={{ gap: '2px' }}>
+                  <span>{m.text}</span>
+                  <span class="mono muted" style={{ fontSize: '11.5px' }}>{label(m.from)} → {label(m.to)}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} />}
+    </>
+  )
+}
+
+// MARK: estimate (ab 0.7.0)
+
+/** Zahl wie sonst in der App (de-DE, Punkt als Tausendertrenner) mit fester Zahl an Nachkommastellen */
+export const fmtEst = (v: number, decimals = 0) =>
+  new Intl.NumberFormat('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(v)
+
+const POS_STEPS = 1000
+
+export function EstimateView({ S, step, color }: { S: SessionModel; step: LessonStep; color: string }) {
+  const e = step.estimate!
+  const d = e.decimals ?? 0
+  const v = S.estValue
+  const unit = e.unit ? ` ${e.unit}` : ''
+  const atMin = v <= e.min, atMax = v >= e.max
+  return (
+    <>
+      <Header step={step} tag="entdecken · schätzen" color={color} />
+      <div class="subnet estimate">
+        <span style={{ fontSize: '16px', fontWeight: 600 }}>{e.prompt}</span>
+        <div class="row base" style={{ gap: '8px', flexWrap: 'wrap' }} aria-live="polite">
+          <span class="mono tnum estval" style={{ color: S.solved ? 'var(--ok)' : undefined }}>{fmtEst(v, d)}</span>
+          {e.unit && <span class="muted" style={{ fontSize: '15px' }}>{e.unit}</span>}
+        </div>
+        <div class="col" style={{ gap: '4px' }}>
+          <div class="slider row" style={{ gap: '10px' }}>
+            <button type="button" class="iconbtn step" aria-label="weniger" disabled={atMin || S.solved} onClick={() => S.nudgeEstimate(step, -1)}>−</button>
+            <input type="range" class="grow" min={0} max={POS_STEPS} step={1} value={Math.round(estToPos(e, v) * POS_STEPS)} disabled={S.solved}
+              aria-label={e.prompt} aria-valuetext={`${fmtEst(v, d)}${unit}`} aria-keyshortcuts="ArrowLeft ArrowRight"
+              style={{ accentColor: color }}
+              onInput={(ev) => S.setEstimatePos(step, Number((ev.target as HTMLInputElement).value) / POS_STEPS)} />
+            <button type="button" class="iconbtn step" aria-label="mehr" disabled={atMax || S.solved} onClick={() => S.nudgeEstimate(step, 1)}>+</button>
+          </div>
+          <div class="row mono faint tnum" style={{ fontSize: '11.5px', padding: '0 46px', justifyContent: 'space-between' }}>
+            <span>{fmtEst(e.min, d)}</span>
+            {e.scale === 'log' && <span>log. skala</span>}
+            <span>{fmtEst(e.max, d)}</span>
+          </div>
+        </div>
+      </div>
+      {!S.solved && S.estResult && <div class="hint" role="status">{S.estResult === 'high' ? 'Zu hoch.' : 'Zu niedrig.'}</div>}
+      {S.solved && (
+        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+          <span class="mono">Genau: {fmtEst(e.answer, Math.max(d, decimalsOf(e.answer)))}{unit}</span>
+        </Solved>
+      )}
+    </>
+  )
+}
+const decimalsOf = (x: number) => Math.min(2, (String(x).split('.')[1] ?? '').length)

@@ -19,9 +19,11 @@ export type BtnStyle = 'primary' | 'outline' | 'ok' | 'bad' | { tint: string }
 
 export function Btn(p: {
   children: ComponentChildren; onClick: () => void; s?: BtnStyle; small?: boolean; full?: boolean; disabled?: boolean
+  /** Zusatzklasse; `alt` nimmt den Knopf von Enter aus (Zurück, Lösung zeigen) */
+  cls?: string
 }) {
   const s = p.s ?? 'primary'
-  const cls = ['btn', typeof s === 'string' ? (s === 'primary' ? '' : s) : 'tinted', p.small ? 'small' : '', p.full === false ? '' : 'full']
+  const cls = ['btn', typeof s === 'string' ? (s === 'primary' ? '' : s) : 'tinted', p.small ? 'small' : '', p.full === false ? '' : 'full', p.cls ?? '']
     .filter(Boolean).join(' ')
   const style: CSSProperties | undefined = typeof s === 'object' ? { background: s.tint, borderColor: s.tint } : undefined
   return <button type="button" class={cls} style={style} disabled={p.disabled} onClick={p.onClick}>{p.children}</button>

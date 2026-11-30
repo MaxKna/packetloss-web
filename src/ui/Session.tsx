@@ -8,7 +8,9 @@ import { useE, useTint } from './ctx'
 import { BrandMark, Btn, Callout, CodeBlock, FbText, Foot, H2, Hairline, Icon, Inline, Label2, Note, Tag2, Week } from './bits'
 import { DeviceGlyph } from './Devices'
 import { TopologyView } from './Topology'
-import { MatchView, SortView, SubnetView, TraceView } from './Steps'
+import { EstimateView, MatchView, SequenceView, SortView, SubnetView, TraceView } from './Steps'
+import { BuglineView, FillView, StepperView } from './CodeSteps'
+import { GitgraphView } from './GitGraph'
 import { leaveSession } from './router'
 
 export function SessionView() {
@@ -69,6 +71,7 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
   if (st?.t === 'subnet' && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
     e.preventDefault(); S.setPrefix(st.p, S.prefix + (e.key === 'ArrowLeft' ? -1 : 1)); return
   }
+  if (st && onNewStepKey(S, st, e)) { e.preventDefault(); return }
   if (/^[1-9]$/.test(e.key)) {
     if (!st || S.checked || !S.question(st)) return
     const idx = S.perm[Number(e.key) - 1]
@@ -79,9 +82,54 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
     const btn = t?.closest('button')
     // Ein gerade gesperrter Knopf (gelöster Schritt) hält Enter nicht fest
     if (btn && !btn.disabled && !btn.matches('.opt, .token')) return
-    const foot = [...(root?.querySelectorAll<HTMLButtonElement>('.foot .btn') ?? [])].filter((b) => !b.disabled)
+    // Zurück und Lösung zeigen (.alt) löst Enter nie aus
+    const foot = [...(root?.querySelectorAll<HTMLButtonElement>('.foot .btn:not(.alt)') ?? [])].filter((b) => !b.disabled)
     const main = foot[foot.length - 1]
     if (main) { e.preventDefault(); main.click() }
+  }
+}
+
+/**
+ * Tasten der Schritte ab 0.7.0. fill: 1–9 setzt Baustein n ein, ←/→ wechselt die Lücke, Rücktaste leert sie.
+ * bugline: ↑/↓ wählt die Zeile. stepper: 1–4 wählt den Wert, ←/→ blättert. gitgraph: 1–4 wählt ein Ergebnis.
+ * sequence: 1–9 legt Nachricht n aus dem Vorrat, Rücktaste nimmt die zuletzt gelegte zurück. estimate: ←/→ ein Rastschritt.
+ * Gibt true zurück, wenn die Taste verbraucht ist.
+ */
+function onNewStepKey(S: SessionModel, st: Step, e: KeyboardEvent): boolean {
+  if (!('p' in st)) return false
+  const p = st.p, k = e.key, digit = /^[1-9]$/.test(k) ? Number(k) - 1 : -1
+  switch (st.t) {
+    case 'fill': {
+      const t = p.fill?.tiles[digit]
+      if (t !== undefined) { S.tapTile(p, t); return true }
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { S.moveBlank(p, k === 'ArrowLeft' ? -1 : 1); return true }
+      if (k === 'Backspace' || k === 'Delete') { S.clearBlank(); return true }
+      return false
+    }
+    case 'bugline':
+      if (k === 'ArrowUp' || k === 'ArrowDown') { S.moveLine(p, k === 'ArrowUp' ? -1 : 1); return true }
+      return false
+    case 'stepper': {
+      const o = p.stepper?.frames[S.frame]?.ask?.options[digit]
+      if (o !== undefined && S.stepperAsking) { S.pickValue(p, o); return true }
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { S.goFrame(p, k === 'ArrowLeft' ? -1 : 1); return true }
+      return false
+    }
+    case 'gitgraph': {
+      const id = S.gitOrder[digit]
+      if (id !== undefined) { S.pickGraph(id); return true }
+      return false
+    }
+    case 'sequence': {
+      const id = S.seqAvailable[digit]
+      if (id !== undefined) { S.placeMessage(id); return true }
+      if (k === 'Backspace' || k === 'Delete') { const last = S.seqPlaced[S.seqPlaced.length - 1]; if (last) S.unplaceMessage(last); return true }
+      return false
+    }
+    case 'estimate':
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { S.nudgeEstimate(p, k === 'ArrowLeft' ? -1 : 1); return true }
+      return false
+    default: return false
   }
 }
 
@@ -95,6 +143,12 @@ function Content({ S, color }: { S: SessionModel; color: string }) {
     case 'match': return <MatchView S={S} step={st.p} color={color} />
     case 'subnet': return <SubnetView S={S} step={st.p} color={color} />
     case 'trace': return <TraceView S={S} step={st.p} color={color} />
+    case 'fill': return <FillView S={S} step={st.p} color={color} />
+    case 'bugline': return <BuglineView S={S} step={st.p} color={color} />
+    case 'stepper': return <StepperView S={S} step={st.p} color={color} />
+    case 'gitgraph': return <GitgraphView S={S} step={st.p} color={color} />
+    case 'sequence': return <SequenceView S={S} step={st.p} color={color} />
+    case 'estimate': return <EstimateView S={S} step={st.p} color={color} />
     case 'offer': return <Offer S={S} />
     default: return <QuestionBody S={S} st={st} color={color} />
   }
@@ -174,6 +228,32 @@ function FootView({ S }: { S: SessionModel }) {
           : <Foot><Btn disabled onClick={() => S.next()}>Erst den Regler bewegen</Btn></Foot>
         default: return <Foot><Btn disabled={S.hopNeedsAnswer} onClick={() => S.nextHop(p)}>{S.hopNeedsAnswer ? 'Erst das Gerät antippen' : 'Nächster Schritt'}</Btn></Foot>
       }
+    }
+    case 'stepper': {
+      const p = st.p
+      const back = <Btn s="outline" cls="alt" disabled={S.frame === 0} onClick={() => S.goFrame(p, -1)}>Zurück</Btn>
+      if (S.exploreReady) return <Foot><div class="btnrow">{back}<Btn onClick={() => S.next()}>Weiter</Btn></div></Foot>
+      return (
+        <Foot><div class="btnrow">{back}
+          <Btn disabled={S.stepperAsking} onClick={() => S.goFrame(p, 1)}>{S.stepperAsking ? 'Erst den Wert wählen' : 'Nächster Schritt'}</Btn>
+        </div></Foot>
+      )
+    }
+    case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate': {
+      if (S.exploreReady) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>
+      const p = st.p
+      let main
+      switch (st.t) {
+        case 'fill': main = <Btn disabled={!S.fillComplete} onClick={() => S.checkFill(p)}>{S.fillComplete ? 'Prüfen' : 'Erst alle Lücken füllen'}</Btn>; break
+        case 'bugline': main = <Btn disabled={S.bugSel === null} onClick={() => S.checkLine(p)}>{S.bugSel !== null ? 'Prüfen' : 'Erst eine Zeile antippen'}</Btn>; break
+        case 'gitgraph': main = p.gitgraph?.options
+          ? <Btn disabled={S.gitPick === null} onClick={() => S.checkGraph(p)}>{S.gitPick !== null ? 'Prüfen' : 'Erst ein Ergebnis wählen'}</Btn>
+          : <Btn onClick={() => S.runGraph(p)}>Ausführen</Btn>
+          break
+        case 'sequence': main = <Btn disabled={!S.seqComplete} onClick={() => S.checkSequence(p)}>{S.seqComplete ? 'Prüfen' : 'Erst alle Nachrichten legen'}</Btn>; break
+        default: main = <Btn onClick={() => S.checkEstimate(p)}>Prüfen</Btn>
+      }
+      return <Foot>{S.canReveal ? <div class="btnrow"><Btn s="outline" cls="alt" onClick={() => S.reveal()}>Lösung zeigen</Btn>{main}</div> : main}</Foot>
     }
     case 'offer':
       if (!S.canSkip) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>

@@ -502,3 +502,98 @@ b, strong { font-weight: 600; }
   .bits .bit { font-size: 11px; line-height: 26px; }
   .topo-layout > .col > .infopanel:first-child { position: sticky; top: 0; min-height: 120px; }
 }
+
+/* MARK: Schritte ab 0.7.0: fill, bugline, stepper, gitgraph, sequence, estimate */
+
+.codebox { position: relative; border-radius: 10px; background: var(--codeBg); border: 1px solid var(--line); }
+.codebox.haslang { padding-top: 20px; }
+.codebox .langtag { position: absolute; top: 5px; right: 8px; font-size: 10.5px; color: var(--muted); padding: 1px 6px; border-radius: 4px; background: var(--sunk); border: 1px solid var(--line); }
+.codescroll { overflow-x: auto; padding: 8px 0; }
+.codelines { display: inline-flex; flex-direction: column; min-width: 100%; }
+.cl { display: flex; align-items: center; width: 100%; min-height: 30px; padding: 0 14px 0 4px; font-size: 13px; text-align: left; }
+.cl .mk { flex: none; width: 1.3em; text-align: center; font-size: 12px; font-weight: 600; }
+.cl .ln { flex: none; width: 2.2em; padding-right: 12px; text-align: right; color: var(--faint); font-size: 12px; user-select: none; }
+.cl .lc { white-space: pre; font-size: 13px; line-height: 1.6; }
+button.cl { border-radius: 0; cursor: pointer; }
+button.cl:disabled { cursor: default; }
+.cl.line.sel { background: var(--sunk); }
+.cl.line.sel .ln { color: var(--ink); }
+.cl.line.wrong { background: var(--badSoft); }
+.cl.line.right { background: var(--okSoft); box-shadow: inset 3px 0 0 var(--ok); }
+.cl.line:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.cl.cur .ln { color: var(--ink); font-weight: 600; }
+
+.blankbox { display: inline-block; min-width: 3.2em; margin: 2px 1px; padding: 0 6px; font-family: var(--mono); font-size: 13px; line-height: 22px; text-align: center; white-space: pre;
+  border-radius: 5px; border: 1.5px dashed var(--muted); background: var(--surface); color: var(--ink); vertical-align: middle; cursor: pointer; }
+.blankbox.filled { border-style: solid; border-color: var(--line2); }
+.blankbox.right { border-color: var(--ok); background: var(--okSoft); cursor: default; }
+.blankbox.wrong { border-color: var(--bad); background: var(--badSoft); }
+.blankbox:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.fixline { display: block; font-size: 13px; padding: 8px 10px; border-radius: 6px; background: var(--codeBg); border: 1px solid var(--line); overflow-x: auto; white-space: pre; }
+.token.wrong { border-color: var(--bad); background: var(--badSoft); color: var(--ink); }
+.token:disabled { cursor: default; }
+
+.vars { width: 100%; border-collapse: collapse; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; font-size: 14px; }
+.vars th, .vars td { padding: 8px 12px; text-align: left; border-top: 1px solid var(--line); }
+.vars thead th { border-top: 0; font-family: var(--mono); font-size: 11.5px; font-weight: 500; color: var(--muted); background: var(--sunk); }
+.vars tbody th { font-weight: 500; width: 45%; }
+.vars td { position: relative; font-size: 15px; font-weight: 600; }
+.vars tr.changed th, .vars tr.changed td { background: var(--sunk); }
+.vars .chg { position: absolute; left: 0; top: 6px; bottom: 6px; width: 3px; border-radius: 2px; }
+.stepgrid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.stack { display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line); min-width: 0; }
+.stack .frame { font-size: 12.5px; padding: 5px 8px; border-radius: 6px; border: 1px solid var(--line2); background: var(--sunk); overflow-wrap: anywhere; }
+.stack .frame.top { border-width: 2px; padding: 4px 7px; background: var(--surface); }
+.comment { font-size: 14px; padding: 10px 14px; border-radius: 10px; border-left: 3px solid var(--line2); background: var(--sunk); }
+
+.gitbox { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); animation: fadein .3s ease-out; }
+.gitscroll { overflow-x: auto; }
+.gitsvg { display: block; }
+.cmds { margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--codeBg); border: 1px solid var(--line); font-size: 13px; line-height: 1.6; overflow-x: auto; white-space: pre; }
+.gcards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.gcard { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line2); text-align: left; cursor: pointer; min-width: 0; }
+.gcard.sel { border: 2px solid var(--ink); padding: 9px 11px; }
+.gcard.sel .key { border-color: var(--ink); color: var(--ink); }
+.gcard.wrong { border: 2px solid var(--bad); background: var(--badSoft); padding: 9px 11px; cursor: default; }
+.gcard.right { border: 2px solid var(--ok); background: var(--okSoft); padding: 9px 11px; }
+.gcard:disabled { cursor: default; }
+.gcard:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.seq { display: flex; flex-direction: column; padding: 10px 12px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); --gut: 26px; }
+.seqhead { position: relative; height: 34px; margin-left: var(--gut); }
+.seqactor { position: absolute; top: 0; transform: translateX(-50%); max-width: 46%; padding: 5px 8px; border-radius: 7px; border: 1px solid var(--line2); background: var(--sunk);
+  font-size: 12.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.seqbody { position: relative; display: flex; flex-direction: column; gap: 4px; padding-top: 6px; }
+.seqbody .lifeline { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed var(--line2); transform: translateX(-0.75px); }
+.seqrow { position: relative; display: flex; align-items: stretch; min-height: 48px; width: 100%; border-radius: 8px; border: 1px solid transparent; text-align: left; }
+.seqrow .seqnum { flex: none; width: var(--gut); display: flex; align-items: flex-end; padding-bottom: 6px; font-size: 12px; color: var(--muted); }
+.seqrow .seqlane { position: relative; flex: 1; min-width: 0; }
+.seqrow.empty { border: 1.5px dashed var(--line2); background: color-mix(in srgb, var(--surface) 80%, transparent); align-items: center; }
+.seqrow.empty .seqnum { align-items: center; padding: 0; margin-left: -1.5px; }
+.seqrow.empty .seqlane { display: flex; align-items: center; justify-content: center; }
+.seqrow.next { border-style: dashed; border-width: 2px; }
+.seqrow.placed { cursor: pointer; }
+.seqrow.placed:hover { background: var(--sunk); }
+.seqrow.right .seqnum { color: var(--ok); }
+.seqrow:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.seqtext { position: absolute; top: 4px; font-size: 13px; line-height: 1.3; padding: 0 4px; overflow-wrap: anywhere; }
+.seqarrow { position: absolute; bottom: 9px; height: 2px; background: var(--ink2); }
+.seqarrow::after { content: ''; position: absolute; right: -1px; top: -4px; border-left: 8px solid var(--ink2); border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+.seqarrow.rtl::after { right: auto; left: -1px; border-left: 0; border-right: 8px solid var(--ink2); }
+.seqfix { position: absolute; right: 4px; bottom: 14px; font-size: 10px; color: var(--muted); background: var(--surface); padding: 0 3px; border-radius: 3px; }
+.seqpool { display: flex; flex-direction: column; gap: 8px; }
+.seqtile { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--line2); font-size: 14.5px; text-align: left; cursor: pointer; }
+.seqtile:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.estimate .estval { font-size: 30px; font-weight: 600; overflow-wrap: anywhere; }
+
+@media (hover: hover) and (pointer: fine) {
+  button.cl.line:hover:not(:disabled):not(.sel) { background: color-mix(in srgb, var(--codeBg) 50%, var(--sunk)); }
+  .gcard:hover:not(:disabled):not(.sel) { border-color: var(--muted); }
+  .seqtile:hover { border-color: var(--muted); }
+  .blankbox:hover:not(:disabled) { border-color: var(--ink2); }
+}
+@media (min-width: 900px) {
+  .gcards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .seqpool { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
