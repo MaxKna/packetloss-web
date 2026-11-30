@@ -173,10 +173,12 @@ input[type=file] { display: none; }
 .eyebrow { font-size: var(--fs-foot); font-weight: 500; color: var(--muted); }
 .note { font-size: var(--fs-callout); color: var(--muted); margin: 0; }
 .note.mono { font-size: var(--fm-foot); }
-.h1 { font-size: var(--fs-lt); font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; margin: 0; overflow-wrap: break-word; }
-.h1.big { font-size: var(--fs-lt); }
-.h2 { font-size: var(--fs-title); font-weight: 600; letter-spacing: -0.3px; line-height: 1.35; margin: 0; overflow-wrap: break-word; }
-.h2.small { font-size: var(--fs-head); letter-spacing: 0; }
+.h1 { font-size: min(var(--fs-lt), 11vw); font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; margin: 0; overflow-wrap: break-word; }
+.h1.big { font-size: min(var(--fs-lt), 11vw); }
+.h2 { font-size: min(var(--fs-title), 9.5vw); font-weight: 600; letter-spacing: -0.3px; line-height: 1.35; margin: 0; overflow-wrap: break-word; }
+.h2.small { font-size: min(var(--fs-head), 7vw); letter-spacing: 0; }
+/* Überschriften: bei sehr großer Schrift gedeckelt, damit lange Wörter passen; sonst Silbentrennung (lang="de") statt harter Bruch */
+.h1, .h2, .label2, .nextup-t, .tile .name { hyphens: auto; -webkit-hyphens: auto; hyphenate-limit-chars: 12 5 5; }
 .lead { font-size: var(--fs-body); color: var(--ink2); margin: 0; }
 .lead.muted { color: var(--muted); }
 .tag2 { font-size: var(--fs-foot); font-weight: 600; }
@@ -270,7 +272,7 @@ code.inl { font-family: var(--mono); font-size: var(--fm-callout); background: v
 
 /* Heute: Karte „Als Nächstes“ */
 .nextup { display: flex; flex-direction: column; gap: 14px; padding: 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 16px; }
-.nextup-t { letter-spacing: -0.3px; overflow-wrap: break-word; }
+.nextup-t { font-size: min(var(--fs-title), 9.5vw); letter-spacing: -0.3px; overflow-wrap: break-word; }
 
 /* Git-Graph */
 .git { display: flex; align-items: flex-start; }
