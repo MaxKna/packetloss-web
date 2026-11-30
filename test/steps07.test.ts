@@ -165,7 +165,9 @@ describe('Gemeinsam', () => {
   })
   it('stehen im Rundgang vor der Abfrage', () => {
     const types = SHOWCASE.map((x) => x.type)
-    expect(types.slice(-7)).toEqual(['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate', 'quiz'])
+    const at = types.indexOf('fill')
+    expect(types.slice(at, at + 6)).toEqual(['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate'])
+    expect(types[types.length - 1]).toBe('quiz')
     expect(SHOWCASE.find((x) => x.type === 'gitgraph')!.label).toBe('Git-Graph')
   })
   it('„Lösung zeigen“ erst nach 2 Fehlversuchen, setzt die Lösung ein und macht bereit, ohne Bewertung', async () => {

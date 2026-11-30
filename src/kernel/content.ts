@@ -109,6 +109,28 @@ export interface EstimateSpec {
   tolerance: { abs?: number; factor?: number }; start?: number; step?: number; decimals?: number
 }
 
+// Schritte ab App 0.8.0 (buckets, terminal, packet, sim), ebenfalls je Typ in einem eigenen Objekt.
+
+/** Schritt „buckets“: Elemente in Kategorien sortieren; `bucket` ist die id des richtigen Eimers */
+export interface Bucket { id: string; label: string }
+export interface BucketItem { id: string; text: string; bucket: string; why?: string }
+export interface BucketsSpec { buckets: Bucket[]; items: BucketItem[] }
+/** Schritt „terminal“: je Turn genau eine Option mit `ok` */
+export interface TermOption { cmd: string; out: string; ok: boolean; why?: string }
+export interface TermTurn { task: string; options: TermOption[]; after?: string }
+export interface TerminalSpec { prompt?: string; intro?: string; turns: TermTurn[] }
+/** Schritt „packet“: Felder im Raster von `width` Spalten, `answer` einer Frage ist eine Feld-id */
+export interface PacketField { id: string; label: string; span: number; value?: string; note?: string }
+export interface PacketAsk { q: string; answer: string; why?: string }
+export interface PacketSpec { name?: string; width: number; unit?: string; fields: PacketField[]; asks: PacketAsk[]; hide: boolean }
+/** Schritt „sim“: ein Regler über `control.values`, je Stellung ein Zustand mit Messwerten */
+export interface SimControl { label: string; unit?: string; values: string[]; start?: number }
+export interface SimMetric { id: string; label: string; unit?: string; max?: number }
+export interface SimState { values: Record<string, number | string>; text?: string }
+/** Frage zur Simulation: entweder `options` + `answer` oder `pick` (Reglerstellungen, die richtig sind) */
+export interface SimAsk { q: string; options?: string[]; answer?: string; pick?: string[]; why?: string }
+export interface SimSpec { control: SimControl; metrics: SimMetric[]; states: SimState[]; ask: SimAsk }
+
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 export interface LessonStep {
   type: string
@@ -140,7 +162,7 @@ export interface LessonStep {
   subnetAsk?: SubnetAsk
   /** trace: Stationen des Pakets im Netzplan aus `nodes`/`links` */
   hops?: TraceHop[]
-  /** Sprache des Codes (nur Etikett): fill, bugline, stepper */
+  /** Sprache des Codes (nur Etikett): fill, bugline, stepper, terminal */
   lang?: string
   fill?: FillSpec
   bugline?: BuglineSpec
@@ -148,10 +170,14 @@ export interface LessonStep {
   gitgraph?: GitgraphSpec
   sequence?: SequenceSpec
   estimate?: EstimateSpec
+  buckets?: BucketsSpec
+  terminal?: TerminalSpec
+  packet?: PacketSpec
+  sim?: SimSpec
 }
 
 export const knownStepTypes = new Set(['check', 'explore.cardSearch', 'explore.doubling', 'predict', 'name', 'quiz', 'topology', 'sort', 'match', 'subnet', 'trace',
-  'fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate'])
+  'fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate', 'buckets', 'terminal', 'packet', 'sim'])
 
 export interface Lesson {
   t?: string
@@ -351,7 +377,7 @@ function decodeGraph(v: unknown, at: string): GitGraph {
   }
 }
 
-/** Typeigene Felder der Schritte ab 0.7.0 */
+/** Typeigene Felder der Schritte ab 0.7.0 und 0.8.0 */
 function decodeNew(o: Obj, type: string, at: string): Partial<LessonStep> {
   switch (type) {
     case 'fill': return {
@@ -407,16 +433,76 @@ function decodeNew(o: Obj, type: string, at: string): Partial<LessonStep> {
         }),
       }
     }
+    case 'buckets': return {
+      buckets: {
+        buckets: arr(o, 'buckets', at, (x, a) => { const b = obj(x, a); return { id: str(b, 'id', a), label: str(b, 'label', a) } }),
+        items: arr(o, 'items', at, (x, a) => {
+          const i = obj(x, a)
+          return clean({ id: str(i, 'id', a), text: str(i, 'text', a), bucket: str(i, 'bucket', a), why: optStr(i, 'why', a) })
+        }),
+      },
+    }
+    case 'terminal': return {
+      terminal: clean({
+        prompt: optStr(o, 'prompt', at),
+        intro: optStr(o, 'intro', at),
+        turns: arr(o, 'turns', at, (x, a) => {
+          const t = obj(x, a)
+          return clean({
+            task: str(t, 'task', a),
+            options: arr(t, 'options', a, (y, b) => {
+              const c = obj(y, b)
+              return clean({ cmd: str(c, 'cmd', b), out: optStr(c, 'out', b) ?? '', ok: optBool(c, 'ok', b) ?? false, why: optStr(c, 'why', b) })
+            }),
+            after: optStr(t, 'after', a),
+          })
+        }),
+      }),
+    }
+    case 'packet': return {
+      packet: clean({
+        name: optStr(o, 'name', at), width: int(o, 'width', at), unit: optStr(o, 'unit', at),
+        fields: arr(o, 'fields', at, (x, a) => {
+          const f = obj(x, a)
+          return clean({ id: str(f, 'id', a), label: str(f, 'label', a), span: int(f, 'span', a), value: optStr(f, 'value', a), note: optStr(f, 'note', a) })
+        }),
+        asks: arr(o, 'asks', at, (x, a) => { const q = obj(x, a); return clean({ q: str(q, 'q', a), answer: str(q, 'answer', a), why: optStr(q, 'why', a) }) }),
+        hide: optBool(o, 'hide', at) ?? false,
+      }),
+    }
+    case 'sim': {
+      const c = obj(o.control, `${at}.control`), ca = `${at}.control`
+      const q = obj(o.ask, `${at}.ask`), qa = `${at}.ask`
+      return {
+        sim: {
+          control: clean({ label: str(c, 'label', ca), unit: optStr(c, 'unit', ca), values: arr(c, 'values', ca, strItem), start: optInt(c, 'start', ca) }),
+          metrics: arr(o, 'metrics', at, (x, a) => {
+            const m = obj(x, a)
+            return clean({ id: str(m, 'id', a), label: str(m, 'label', a), unit: optStr(m, 'unit', a), max: optNum(m, 'max', a) })
+          }),
+          states: arr(o, 'states', at, (x, a) => {
+            const st = obj(x, a), vo = obj(st.values, `${a}.values`), values: Record<string, number | string> = {}
+            for (const k of Object.keys(vo)) {
+              const v = vo[k]
+              if (typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v))) values[k] = v
+              else throw new DecodeError(`${a}.values.${k}: Zahl oder Text erwartet`)
+            }
+            return clean({ values, text: optStr(st, 'text', a) })
+          }),
+          ask: clean({ q: str(q, 'q', qa), options: optArr(q, 'options', qa, strItem), answer: optStr(q, 'answer', qa), pick: optArr(q, 'pick', qa, strItem), why: optStr(q, 'why', qa) }),
+        },
+      }
+    }
     default: return {}
   }
 }
 
-const NEW_TYPES = new Set(['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate'])
+const NEW_TYPES = new Set(['fill', 'bugline', 'stepper', 'gitgraph', 'sequence', 'estimate', 'buckets', 'terminal', 'packet', 'sim'])
 
 function decodeStep(v: unknown, at: string): LessonStep {
   const o = obj(v, at)
   const type = str(o, 'type', at)
-  // Ab 0.7.0 eigene Felder; die allgemeinen Felder (min, max, start als Ganzzahl …) gelten dort nicht
+  // Ab 0.7.0 eigene Felder (`items`, `ask` … haben dort eine andere Form); die allgemeinen Felder (min, max, start als Ganzzahl …) gelten dort nicht
   if (NEW_TYPES.has(type)) {
     return clean({ type, title: optStr(o, 'title', at), lead: optStr(o, 'lead', at), note: optStr(o, 'note', at), explain: optStr(o, 'explain', at), lang: optStr(o, 'lang', at), ...decodeNew(o, type, at) })
   }

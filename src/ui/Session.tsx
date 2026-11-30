@@ -11,6 +11,7 @@ import { TopologyView } from './Topology'
 import { EstimateView, MatchView, SequenceView, SortView, SubnetView, TraceView } from './Steps'
 import { BuglineView, FillView, StepperView } from './CodeSteps'
 import { GitgraphView } from './GitGraph'
+import { BucketsView, PacketView, SimView, TerminalView } from './Steps08'
 import { leaveSession } from './router'
 
 export function SessionView() {
@@ -93,6 +94,8 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
  * Tasten der Schritte ab 0.7.0. fill: 1–9 setzt Baustein n ein, ←/→ wechselt die Lücke, Rücktaste leert sie.
  * bugline: ↑/↓ wählt die Zeile. stepper: 1–4 wählt den Wert, ←/→ blättert. gitgraph: 1–4 wählt ein Ergebnis.
  * sequence: 1–9 legt Nachricht n aus dem Vorrat, Rücktaste nimmt die zuletzt gelegte zurück. estimate: ←/→ ein Rastschritt.
+ * Ab 0.8.0: buckets: 1–9 wählt Kachel n aus dem Vorrat, mit gewählter Kachel legt 1–4 sie in Kategorie n.
+ * terminal: 1–4 führt Befehl n aus. sim: ←/→ bewegt den Regler, 1–4 wählt eine Antwort. packet: Tab und Enter auf den Feldern.
  * Gibt true zurück, wenn die Taste verbraucht ist.
  */
 function onNewStepKey(S: SessionModel, st: Step, e: KeyboardEvent): boolean {
@@ -129,6 +132,24 @@ function onNewStepKey(S: SessionModel, st: Step, e: KeyboardEvent): boolean {
     case 'estimate':
       if (k === 'ArrowLeft' || k === 'ArrowRight') { S.nudgeEstimate(p, k === 'ArrowLeft' ? -1 : 1); return true }
       return false
+    case 'buckets': {
+      if (digit < 0) return false
+      if (S.bkSel !== null) { const b = p.buckets?.buckets[digit]; if (b) S.dropInBucket(p, b.id); return true }
+      const id = S.bkAvailable[digit]
+      if (id !== undefined) { S.tapBucketItem(id); return true }
+      return false
+    }
+    case 'terminal': {
+      const cmd = S.termOrder[digit]
+      if (cmd !== undefined) { S.runCommand(p, cmd); return true }
+      return false
+    }
+    case 'sim': {
+      if (k === 'ArrowLeft' || k === 'ArrowRight') { S.nudgeSim(p, k === 'ArrowLeft' ? -1 : 1); return true }
+      const o = p.sim?.ask.options?.[digit]
+      if (o !== undefined) { S.chooseSim(p, o); return true }
+      return false
+    }
     default: return false
   }
 }
@@ -149,6 +170,10 @@ function Content({ S, color }: { S: SessionModel; color: string }) {
     case 'gitgraph': return <GitgraphView S={S} step={st.p} color={color} />
     case 'sequence': return <SequenceView S={S} step={st.p} color={color} />
     case 'estimate': return <EstimateView S={S} step={st.p} color={color} />
+    case 'buckets': return <BucketsView S={S} step={st.p} color={color} />
+    case 'terminal': return <TerminalView S={S} step={st.p} color={color} />
+    case 'packet': return <PacketView S={S} step={st.p} color={color} />
+    case 'sim': return <SimView S={S} step={st.p} color={color} />
     case 'offer': return <Offer S={S} />
     default: return <QuestionBody S={S} st={st} color={color} />
   }
@@ -239,7 +264,8 @@ function FootView({ S }: { S: SessionModel }) {
         </div></Foot>
       )
     }
-    case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate': {
+    case 'fill': case 'bugline': case 'gitgraph': case 'sequence': case 'estimate':
+    case 'buckets': case 'terminal': case 'packet': case 'sim': {
       if (S.exploreReady) return <Foot><Btn onClick={() => S.next()}>Weiter</Btn></Foot>
       const p = st.p
       let main
@@ -251,6 +277,10 @@ function FootView({ S }: { S: SessionModel }) {
           : <Btn onClick={() => S.runGraph(p)}>Ausführen</Btn>
           break
         case 'sequence': main = <Btn disabled={!S.seqComplete} onClick={() => S.checkSequence(p)}>{S.seqComplete ? 'Prüfen' : 'Erst alle Nachrichten legen'}</Btn>; break
+        case 'buckets': main = <Btn disabled={!S.bucketsComplete} onClick={() => S.checkBuckets(p)}>{S.bucketsComplete ? 'Prüfen' : 'Erst alles einsortieren'}</Btn>; break
+        case 'terminal': main = <Btn disabled onClick={() => {}}>Erst den richtigen Befehl wählen</Btn>; break
+        case 'packet': main = <Btn disabled onClick={() => {}}>Erst das Feld antippen</Btn>; break
+        case 'sim': main = <Btn disabled={!S.canCheckSim(p)} onClick={() => S.checkSim(p)}>{S.canCheckSim(p) ? 'Prüfen' : 'Erst eine Antwort wählen'}</Btn>; break
         default: main = <Btn onClick={() => S.checkEstimate(p)}>Prüfen</Btn>
       }
       return <Foot>{S.canReveal ? <div class="btnrow"><Btn s="outline" cls="alt" onClick={() => S.reveal()}>Lösung zeigen</Btn>{main}</div> : main}</Foot>
