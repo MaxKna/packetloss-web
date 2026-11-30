@@ -100,6 +100,8 @@ describe('Oberfläche', () => {
         for (const n of [...document.querySelectorAll('.topo .node')]) click(n)
         const ask = byText('.foot .btn', 'Zur Frage')
         if (ask) { click(ask); click(document.querySelector('.topo .node')) }
+      } else if (st.t === 'fill' || st.t === 'bugline' || st.t === 'stepper' || st.t === 'gitgraph' || st.t === 'sequence' || st.t === 'estimate') {
+        act(() => solveNew(S, st.p))
       } else if (st.t === 'q' || st.t === 'predict' || st.t === 'check') {
         const q = S.question(st)!
         const pos = S.perm.indexOf(Q.answerIndex(q)!)
