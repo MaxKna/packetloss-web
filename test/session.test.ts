@@ -246,3 +246,30 @@ describe('Spiele', () => {
     expect(S.exploreReady).toBe(true)
   })
 })
+
+describe('Rundgang (Demo-Modus)', () => {
+  it('zeigt je Schritttyp ein Beispiel und lässt den Lernstand unverändert', async () => {
+    const spec = basic(); spec.checkFirst = ['a']
+    const { E } = engine(await compose([source(spec)]))
+    E.startShowcase()
+    const S = E.session!
+    expect(S.kind).toBe('showcase')
+    expect(S.steps.map((s) => s.t)).toEqual(['check', 'cardSearch', 'q'])
+    expect(S.showcase.map((x) => x.type)).toEqual(['check', 'explore.cardSearch', 'quiz'])
+    expect(S.canSkip).toBe(false)
+    answer(S, true); S.next()
+    finishCards(S); S.next()
+    answer(S, false)
+    expect(S.steps.length).toBe(3)          // falsch: keine Wiederholung im Rundgang
+    S.next()
+    expect(S.atEnd).toBe(true)
+    expect(E.mem).toEqual({})
+    expect(E.xpToday).toBe(0)
+  })
+
+  it('startet mit einem einzelnen Schritttyp', async () => {
+    const { E } = engine(await compose([source(basic())]))
+    E.startShowcase('explore.cardSearch')
+    expect(E.session!.steps.map((s) => s.t)).toEqual(['cardSearch'])
+  })
+})

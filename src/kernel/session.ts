@@ -6,7 +6,55 @@ import type { Engine, StreakResult } from './engine'
 import { matchMarks, playable, shuffleAway, sortMarks, subnetRange } from './steps'
 import { parseIPv4, subnet } from './subnet'
 
-export type SessionKind = 'lesson' | 'review' | 'placement'
+export type SessionKind = 'lesson' | 'review' | 'placement' | 'showcase'
+
+/** Rundgang im Demo-Modus: je Schritttyp ein Beispiel aus den echten Inhalten, ohne Bewertung */
+export const SHOWCASE: { type: string; label: string }[] = [
+  { type: 'check', label: 'Einstufungsfrage' },
+  { type: 'name', label: 'Namenskarten' },
+  { type: 'explore.cardSearch', label: 'Karten suchen' },
+  { type: 'explore.doubling', label: 'Verdoppeln' },
+  { type: 'predict', label: 'Vorhersage' },
+  { type: 'topology', label: 'Netzplan' },
+  { type: 'trace', label: 'Paketweg' },
+  { type: 'sort', label: 'Reihenfolge' },
+  { type: 'match', label: 'Zuordnen' },
+  { type: 'subnet', label: 'Subnetz-Rechner' },
+  { type: 'quiz', label: 'Abfrage' },
+]
+export interface ShowcaseItem { type: string; label: string; section: string; lesson: number }
+
+/** Erstes Beispiel je Schritttyp, in der Reihenfolge der Lernpfade */
+export function showcaseItems(C: Content): { item: ShowcaseItem; step: Step }[] {
+  const order = [...new Set([...C.paths.flatMap((p) => p.sections), ...Object.keys(C.sections)])]
+  const out: { item: ShowcaseItem; step: Step }[] = []
+  for (const { type, label } of SHOWCASE) {
+    found: for (const sid of order) {
+      const lessons = C.sections[sid]?.lessons ?? []
+      for (let l = 0; l < lessons.length; l++) {
+        for (const st of lessons[l]?.steps ?? []) {
+          if (st.type !== type) continue
+          let step: Step | undefined
+          switch (st.type) {
+            case 'check': case 'predict': if (st.question) step = { t: st.type, q: st.question }; break
+            case 'explore.cardSearch': step = { t: 'cardSearch', p: st }; break
+            case 'explore.doubling': step = { t: 'doubling', p: st }; break
+            case 'name': step = { t: 'name', p: st }; break
+            case 'topology': if ((st.nodes ?? []).length > 0) step = { t: 'topology', p: st }; break
+            case 'sort': case 'match': case 'subnet': case 'trace': if (playable(st)) step = { t: st.type, p: st }; break
+            case 'quiz': {
+              const id = (st.atoms ?? []).find((a) => (C.atoms[a]?.qs.length ?? 0) > 0)
+              if (id) step = { t: 'q', atom: id, v: 0, review: false, retry: false }
+              break
+            }
+          }
+          if (step) { out.push({ item: { type, label, section: sid, lesson: l }, step }); break found }
+        }
+      }
+    }
+  }
+  return out
+}
 
 export type Step =
   | { t: 'check'; q: Question }          // Einstufungsfrage am Anfang der Lektion
@@ -33,6 +81,8 @@ export class SessionModel {
   /** Abschnitt und Lektion (bei `lesson`), Abschnitt der Einstufung (bei `placement`) */
   readonly section: string
   steps: Step[] = []
+  /** Rundgang: Herkunft je Schritt (parallel zu `steps`) */
+  showcase: ShowcaseItem[] = []
   i = 0
 
   // Bewertung: nur der erste Versuch zählt
@@ -112,10 +162,16 @@ export class SessionModel {
     readonly lessonIndex = 0,
     private rng: Rng = Math.random,
   ) {
-    this.section = topic ?? 'bigo'
-    this.goalBefore = engine.xpToday
     const C = (this.content = engine.C)
+    // Rundgang: `topic` ist ein Schritttyp oder fehlt (alle Typen nacheinander)
+    const tour = kind === 'showcase' ? showcaseItems(C).filter((x) => topic === undefined || x.item.type === topic) : []
+    this.section = kind === 'showcase' ? (tour[0]?.item.section ?? 'bigo') : (topic ?? 'bigo')
+    this.goalBefore = engine.xpToday
     switch (kind) {
+      case 'showcase':
+        this.steps = tour.map((x) => x.step)
+        this.showcase = tour.map((x) => x.item)
+        break
       case 'placement':
         this.steps = (C.placement[this.section] ?? []).map((_, i) => ({ t: 'cp', i }))
         break
@@ -257,7 +313,7 @@ export class SessionModel {
     if (!st || !q) return
     const right = this.sel !== null && this.sel === Q.answerIndex(q)
     this.checked = true; this.ok = right; this.lastGraded = null
-    if (st.t === 'q') {
+    if (st.t === 'q' && this.kind !== 'showcase') {
       const { atom, v, review } = st
       if (this.first[atom] === undefined) {
         this.first[atom] = right; this.firstOrder.push(atom)
@@ -296,6 +352,7 @@ export class SessionModel {
    * auch nach richtiger Einstufungsfrage oder bekannter Lektion aus der Kurs-Einstufung. Ab Fortgeschritten wie bisher.
    */
   get canSkip(): boolean {
+    if (this.kind === 'showcase') return false
     return (this.content.sections[this.section]?.level ?? '').trim().toLowerCase() !== 'basic'
   }
 
@@ -486,6 +543,7 @@ export class SessionModel {
     if (this.finished) return
     this.finished = true
     const E = this.engine
+    if (this.kind === 'showcase') return   // Rundgang verändert den Lernstand nicht
     if (this.kind === 'placement') {
       const C = E.C
       const cp = C.placement[this.section] ?? []

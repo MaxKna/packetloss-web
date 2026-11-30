@@ -474,6 +474,12 @@ export class Engine {
     this.session = new SessionModel(this, kind, kind === 'lesson' ? (o.topic ?? 'bigo') : o.topic, o.pathId, lessonIndex)
     this.emit()
   }
+  /** Demo-Modus: Rundgang durch die Schritttypen (`type` = ein Typ, sonst alle) */
+  startShowcase(type?: string) {
+    this.hint = null
+    this.session = new SessionModel(this, 'showcase', type, undefined, 0)
+    this.emit()
+  }
   endSession() { this.session = null; this.emit() }
 
   // MARK: Navigation

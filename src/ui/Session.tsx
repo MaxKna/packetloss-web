@@ -41,7 +41,10 @@ export function SessionView() {
         {addon?.brand && <div class="column" style={{ paddingBottom: '6px' }}><BrandMark addon={addon} size={13} color={color} /></div>}
       </div>
       <div class="scroll" ref={scroller}>
-        <div class="column content"><Content S={S} color={color} /></div>
+        <div class="column content">
+          {S.kind === 'showcase' && !S.atEnd && <ShowcaseTag S={S} color={color} />}
+          <Content S={S} color={color} />
+        </div>
       </div>
       <FootView S={S} />
     </div>
@@ -83,7 +86,7 @@ export function onSessionKey(E: Engine, e: KeyboardEvent, root: HTMLElement | nu
 }
 
 function Content({ S, color }: { S: SessionModel; color: string }) {
-  if (S.atEnd) return S.kind === 'placement' ? <PlacementResults S={S} /> : <Results S={S} />
+  if (S.atEnd) return S.kind === 'placement' ? <PlacementResults S={S} /> : S.kind === 'showcase' ? <ShowcaseEnd S={S} /> : <Results S={S} />
   const st = S.current!
   switch (st.t) {
     case 'cardSearch': case 'doubling': case 'name': return <ExploreView S={S} step={st.p} color={color} />
@@ -95,6 +98,32 @@ function Content({ S, color }: { S: SessionModel; color: string }) {
     case 'offer': return <Offer S={S} />
     default: return <QuestionBody S={S} st={st} color={color} />
   }
+}
+
+/** Rundgang: welcher Schritttyp, woher das Beispiel stammt */
+function ShowcaseTag({ S, color }: { S: SessionModel; color: string }) {
+  const E = useE()
+  const it = S.showcase[S.i]
+  if (!it) return null
+  const sec = E.C.sections[it.section]
+  return (
+    <div class="stack6" style={{ marginBottom: '14px' }}>
+      <Tag2 text={`rundgang · ${it.label.toLowerCase()} · ${it.type}`} color={color} />
+      <div class="row" style={{ gap: '12px', alignItems: 'center' }}>
+        <div class="grow"><Note mono text={`beispiel aus ${sec?.name ?? it.section} · lektion ${Fmt.pad(it.lesson + 1)}`} /></div>
+        <Btn s="outline" small full={false} onClick={() => S.next()}>{S.i + 1 < S.steps.length ? 'Überspringen' : 'Beenden'}</Btn>
+      </div>
+    </div>
+  )
+}
+
+function ShowcaseEnd({ S }: { S: SessionModel }) {
+  return (
+    <div class="stack6">
+      <H2 size={24} t="Rundgang beendet" />
+      <p class="lead muted">{S.steps.length === 1 ? 'Ein Schritttyp' : `${S.steps.length} Schritttypen`} angesehen. Der Lernstand ist unverändert.</p>
+    </div>
+  )
 }
 
 function Offer({ S }: { S: SessionModel }) {
@@ -120,7 +149,7 @@ function Offer({ S }: { S: SessionModel }) {
 
 function FootView({ S }: { S: SessionModel }) {
   const E = useE()
-  if (S.atEnd) return <Foot><Btn onClick={() => E.endSession()}>Zum Pfad</Btn></Foot>
+  if (S.atEnd) return <Foot><Btn onClick={() => E.endSession()}>{S.kind === 'showcase' ? 'Fertig' : 'Zum Pfad'}</Btn></Foot>
   const st = S.current!
   switch (st.t) {
     case 'topology': case 'cardSearch': case 'doubling': case 'name': {
