@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import { Engine, type Tab } from '../kernel/engine'
 import { DarkCtx, EngineCtx, useSystemDark } from './ctx'
 import { Icon, Wordmark } from './bits'
@@ -36,26 +36,46 @@ export function App({ engine }: { engine: Engine }) {
     { id: 'settings', label: 'Einstellungen', icon: Icon.settings },
   ]
   const E = engine
+  // Tabbar am Handy: nur Symbole, sobald eine Beschriftung nicht mehr in eine Zeile passt (wie Android)
+  const nav = useRef<HTMLElement>(null)
+  const [iconsOnly, setIconsOnly] = useState(false)
+  useLayoutEffect(() => {
+    const el = nav.current
+    if (!el) return
+    const check = () => {
+      if (typeof matchMedia === 'function' && matchMedia('(min-width: 900px)').matches) { setIconsOnly(false); return }
+      const btns = [...el.querySelectorAll<HTMLElement>('.column > button')]
+      if (btns.length === 0 || btns[0]!.clientWidth === 0) return
+      // scrollWidth ist die natürliche Breite der Beschriftung, auch wenn sie gerade versteckt ist
+      setIconsOnly(!btns.every((b) => (b.querySelector<HTMLElement>('.tl')?.scrollWidth ?? 0) <= b.clientWidth - 4))
+    }
+    check()
+    const ro = typeof ResizeObserver === 'function' ? new ResizeObserver(check) : null
+    ro?.observe(el)
+    window.addEventListener('resize', check)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', check) }
+  }, [])
   return (
     <EngineCtx.Provider value={engine}>
       <DarkCtx.Provider value={dark}>
-        <div class="app" aria-hidden={E.session || E.hint ? 'true' : undefined}>
+        <div class={iconsOnly ? 'app tabicons' : 'app'} aria-hidden={E.session || E.hint ? 'true' : undefined}>
           {/* Handy: Tabbar unten. Ab 900 px: feste Seitenleiste mit Wortmarke und Tagesstand. */}
-          <nav class="tabbar" aria-label="Bereiche">
+          <nav class="tabbar" aria-label="Bereiche" ref={nav}>
             <div class="side-head desk"><span class="row" aria-label="Packet Loss" role="img"><Wordmark size={17} /><span class="cursor" /></span></div>
             <div class="column">
               {tabs.map((t) => (
                 <button key={t.id} type="button" aria-current={E.tab === t.id ? 'page' : undefined}
+                  aria-label={iconsOnly ? t.label : undefined} title={iconsOnly ? t.label : undefined}
                   onClick={() => { if (E.tab === t.id && t.id === 'courses') E.setCoursesPath([]); else E.setTab(t.id); window.scrollTo(0, 0) }}>
-                  {t.icon()}<span>{t.label}</span>
+                  {t.icon()}<span class="tl">{t.label}</span>
                 </button>
               ))}
             </div>
             <div class="side-foot desk">
               <div class="row side-stats"><Stats /></div>
               <div class="row">
-                <span class="mono faint grow" style={{ fontSize: '11.5px' }}>tag {E.day + 1} · web {appVersion}</span>
-                <DebugMenu up />
+                <span class="muted grow fs-foot" style={{ fontFamily: 'var(--sans)' }}>{E.prefs.demo ? `Tag ${E.day + 1} · ` : ''}Web {appVersion}</span>
+                {E.prefs.demo && <DebugMenu up />}
               </div>
             </div>
           </nav>

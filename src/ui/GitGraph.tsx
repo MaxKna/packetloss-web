@@ -106,15 +106,15 @@ export function GitgraphView({ S, step, color }: { S: SessionModel; step: Lesson
   const shown = !opts && S.solved && g.after ? g.after : g.before
   return (
     <>
-      <Header step={step} tag="entdecken · git-graph" color={color} />
+      <Header step={step} tag="Entdecken · Git-Graph" color={color} />
       <div class="gitbox" key={shown === g.before ? 'before' : 'after'}>
-        <span class="mono muted" style={{ fontSize: '11.5px' }}>{shown === g.before ? 'vorher' : 'nachher'}</span>
+        <span class="muted fs-foot">{shown === g.before ? 'Vorher' : 'Nachher'}</span>
         <div class="gitscroll"><GraphSvg g={shown} color={color} label={shown === g.before ? 'Graph vorher' : 'Graph nachher'} /></div>
       </div>
       <pre class="cmds mono" aria-label="Befehle">{g.commands.map((c) => `$ ${c}`).join('\n')}</pre>
       {opts && (
         <>
-          <p class="mono muted" style={{ fontSize: '12px', margin: 0 }}>wie sieht der graph danach aus?</p>
+          <p class="muted fs-foot" style={{ margin: 0 }}>Welcher Graph entsteht? Wähle eine Karte.</p>
           <div class="gcards" role="radiogroup" aria-label="Mögliche Ergebnisse">
             {S.gitOrder.map((id, i) => {
               const o = opts.find((x) => x.id === id)!
@@ -122,21 +122,21 @@ export function GitgraphView({ S, step, color }: { S: SessionModel; step: Lesson
               return (
                 <button key={id} type="button" role="radio" aria-checked={sel || right} class={`gcard ${sel && !right ? 'sel' : ''} ${bad ? 'wrong' : ''} ${right ? 'right' : ''}`}
                   disabled={S.solved || bad} aria-keyshortcuts={String(i + 1)} onClick={() => S.pickGraph(id)}>
-                  <span class="row mono" style={{ fontSize: '12px', gap: '8px' }}>
+                  <span class="row fs-foot" style={{ gap: '8px' }}>
                     <span class="key" aria-hidden="true">{i + 1}</span>
-                    <span class="grow muted">ergebnis {String.fromCharCode(65 + i)}</span>
-                    {bad && <span class="badc" style={{ fontWeight: 600 }}>✗ falsch</span>}
-                    {right && <span class="okc" style={{ fontWeight: 600 }}>✓ richtig</span>}
+                    <span class="grow muted">Option {String.fromCharCode(65 + i)}</span>
+                    {bad && <span class="badc" style={{ fontWeight: 600 }}>✗ Falsch</span>}
+                    {right && <span class="okc" style={{ fontWeight: 600 }}>✓ Richtig</span>}
                   </span>
                   <GraphSvg g={o.graph} color={color} fit label={`Ergebnis ${String.fromCharCode(65 + i)}`} />
-                  {bad && o.why && <span class="ink2" style={{ fontSize: '13.5px' }}>{o.why}</span>}
+                  {bad && o.why && <span class="ink2 fs-callout">{o.why}</span>}
                 </button>
               )
             })}
           </div>
         </>
       )}
-      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} label={opts ? undefined : '✓ ausgeführt'} />}
+      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} label={opts ? '✓ Richtig vorhergesagt' : '✓ Ausgeführt'} />}
     </>
   )
 }

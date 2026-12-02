@@ -18,14 +18,14 @@ export function SettingsView() {
   return (
     <TabPage class="settings">
       <div class="stack6">
-        <Eyebrow text={`${Fmt.int(E.state.xp)} xp gesamt · tagesziel ${Engine.goal} xp`} />
+        <Eyebrow text={`${Fmt.int(E.state.xp)} XP gesamt · Tagesziel ${Engine.goal} XP`} />
         <h1 class="h1">Einstellungen</h1>
       </div>
       <div class="cols2">
         <LearnSection />
         {E.C.langs.length > 0 && (
           <div class="stack10">
-            <Label2 text="programmiersprachen" />
+            <Label2 text="Programmiersprachen" />
             <Note text="Code erscheint in den Sprachen, die du auswählst. Bei mehreren schaltest du in jeder Aufgabe um. Die Konzepte sind überall gleich. Lektion 01 bis 03 von O-Klassen kommen ohne Code aus." />
             <div class="wrap">
               {E.C.langs.map((l) => (
@@ -33,24 +33,24 @@ export function SettingsView() {
                   onClick={() => setLangWarn(!E.toggleLang(l.id))}>{l.name}</button>
               ))}
             </div>
-            {langWarn && <p class="badc" style={{ fontSize: '13px', margin: 0 }}>Mindestens eine Sprache muss ausgewählt bleiben.</p>}
+            {langWarn && <p class="badc fs-callout" style={{ margin: 0 }}>Mindestens eine Sprache muss ausgewählt bleiben.</p>}
           </div>
         )}
         {Object.keys(sample).length > 0 && (
           <div class="stack10">
-            <Label2 text="vorschau · o-klassen, lektion 02" />
+            <Label2 text="Vorschau" />
             <Note text="Gibt es in der Liste ein Element doppelt? Zwei Schleifen ineinander vergleichen jedes Paar: O(n²)." />
             <CodeBlock code={sample} />
           </div>
         )}
         {tips.length > 0 && (
           <div class="stack10">
-            <Label2 text="sprachspezifisch · o-klassen, lektion 04" />
+            <Label2 text="Sprachspezifisch" />
             <div class="stack12">
               {tips.map((l) => (
                 <div key={l} class="col" style={{ gap: '2px' }}>
-                  <span class="mono muted" style={{ fontSize: '11.5px', fontWeight: 500 }}>{E.C.langName(l).toLowerCase()}</span>
-                  <span style={{ fontSize: '14px' }}><Inline text={E.C.tips[l] ?? ''} /></span>
+                  <span class="muted fs-foot semi">{E.C.langName(l)}</span>
+                  <span class="fs-body"><Inline text={E.C.tips[l] ?? ''} /></span>
                 </div>
               ))}
             </div>
@@ -60,7 +60,7 @@ export function SettingsView() {
         <ContentSection />
         <BackupSection />
         <div class="stack10">
-          <Label2 text="debug" />
+          <Label2 text="Debug" />
           <div class="row" style={{ gap: '10px' }}>
             <Btn s="outline" small full={false} onClick={() => E.advanceDay()}>Tag vorspulen</Btn>
             <Btn s="outline" small full={false} onClick={() => confirmReset(E)}>Zurücksetzen</Btn>
@@ -78,9 +78,9 @@ function LearnSection() {
   const { budget, demo } = E.prefs
   return (
     <div class="stack10">
-      <Label2 text="lernen" />
+      <Label2 text="Lernen" />
       <div class="stack8">
-        <span style={{ fontSize: '15px', fontWeight: 600 }}>Neue Konzepte pro Tag</span>
+        <span class="fs-body semi">Neue Konzepte pro Tag</span>
         <div class="wrap" role="group" aria-label="Tagesbudget für neue Konzepte">
           {budgetChoices.map((n) => (
             <button key={n} type="button" class="pill" aria-pressed={budget === n} disabled={demo} onClick={() => E.setBudget(n)}>{n}</button>
@@ -92,8 +92,8 @@ function LearnSection() {
       </div>
       <label class="card row" style={{ gap: '12px', cursor: 'pointer' }}>
         <div class="grow col" style={{ gap: '2px' }}>
-          <span style={{ fontSize: '15px', fontWeight: 600 }}>Demo-Modus</span>
-          <span class="ink2" style={{ fontSize: '13px' }}>Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.</span>
+          <span class="fs-body semi">Demo-Modus</span>
+          <span class="ink2 fs-callout">Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.</span>
         </div>
         <button type="button" role="switch" class="toggle" aria-checked={demo} aria-label="Demo-Modus"
           style={demo ? { background: 'var(--accent)' } : undefined} onClick={() => E.setDemo(!demo)} />
@@ -111,7 +111,7 @@ function ShowcaseList() {
   if (items.length === 0) return null
   return (
     <div class="stack8">
-      <span style={{ fontSize: '15px', fontWeight: 600 }}>Schritttypen ansehen</span>
+      <span class="fs-body semi">Schritttypen ansehen</span>
       <div class="wrap" role="group" aria-label="Schritttypen ansehen">
         <button type="button" class="pill" onClick={() => E.startShowcase()}>Alle nacheinander</button>
         {items.map((it) => (
@@ -129,7 +129,7 @@ function AddonSection() {
   if (E.C.addons.length === 0) return null
   return (
     <div class="stack10">
-      <Label2 text="add-ons" />
+      <Label2 text="Add-ons" />
       <Note text="Add-ons ergänzen Lernpfade um Abschnitte mit Branchen- oder Firmenwissen. Sie erscheinen im Pfad an passender Stelle." />
       {E.C.addons.map((a) => {
         const on = E.enabledAddons.has(a.id)
@@ -138,9 +138,9 @@ function AddonSection() {
           <label key={a.id} class="card row" style={{ gap: '12px', cursor: 'pointer' }}>
             <div class="grow col" style={{ gap: '2px' }}>
               {a.brand && <BrandMark addon={a} size={14} color={c} />}
-              <span style={{ fontSize: '15px', fontWeight: 600 }}>{a.name}</span>
-              <span class="mono muted" style={{ fontSize: '11.5px' }}>{a.publisher} · ergänzt {E.C.path(a.path)?.name ?? a.path} · {a.sections.length} abschnitte</span>
-              <span class="ink2" style={{ fontSize: '13px' }}>{a.desc}</span>
+              <span class="fs-body semi">{a.name}</span>
+              <span class="muted fs-foot">{a.publisher} · ergänzt {E.C.path(a.path)?.name ?? a.path} · {a.sections.length} Abschnitte</span>
+              <span class="ink2 fs-callout">{a.desc}</span>
             </div>
             <button type="button" role="switch" class="toggle" aria-checked={on} aria-label={a.name}
               style={on ? { background: c } : undefined} onClick={() => E.setAddon(a.id, !on)} />
@@ -157,15 +157,15 @@ function ContentSection() {
   const rejected = Object.entries(C.rejected).sort(([a], [b]) => (a < b ? -1 : 1))
   return (
     <div class="stack10">
-      <Label2 text="inhalte" />
-      <div class="mono muted" style={{ fontSize: '12px' }}>web-app {appVersion}</div>
+      <Label2 text="Inhalte" />
+      <div class="muted fs-foot">Web-App {appVersion}</div>
       {C.sources.map((s) => (
-        <div key={s.id} class="mono muted" style={{ fontSize: '12px' }}>
-          {s.isSample ? 'beispielinhalt' : s.id} v{s.version} · mit der web-app ausgeliefert · {s.packs} {s.packs === 1 ? 'paket' : 'pakete'}
+        <div key={s.id} class="muted fs-foot">
+          {s.isSample ? 'Beispielinhalt' : s.id} v{s.version} · mit der Web-App ausgeliefert · {s.packs} {s.packs === 1 ? 'Paket' : 'Pakete'}
         </div>
       ))}
       {rejected.map(([id, reason]) => (
-        <div key={id} class="mono badc" style={{ fontSize: '12px' }}>{id} nicht geladen · {reason.toLowerCase()}</div>
+        <div key={id} class="badc fs-foot">{id} nicht geladen: {reason}</div>
       ))}
       <Note text="Neue Inhalte kommen mit dem nächsten Deploy. Neu laden holt sie ab." />
     </div>
@@ -201,7 +201,7 @@ function BackupSection() {
   }
   return (
     <div class="stack10">
-      <Label2 text="sicherung" />
+      <Label2 text="Sicherung" />
       <Note text="Der Lernstand liegt nur in diesem Browser. Exportiere ihn als Datei, um ihn zu sichern oder auf ein anderes Gerät mitzunehmen." />
       <div class="row" style={{ gap: '10px' }}>
         <Btn s="outline" small full={false} onClick={exportFile}>Exportieren</Btn>

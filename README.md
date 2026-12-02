@@ -55,7 +55,7 @@ Wie in der iOS-App:
 - `packetloss.addons`: eingeschaltete Add-ons dieses Browsers.
 - `packetloss.prefs`: Tagesbudget und Demo-Modus dieses Browsers (nicht in der Sicherung).
 - Einstellungen → Sicherung: Export als `packetloss-sicherung-<datum>.json`, Import ersetzt den Lernstand.
-- Einstellungen → Debug (und das Käfer-Menü oben rechts): „Tag vorspulen“ und „Zurücksetzen“.
+- Einstellungen → Debug: „Tag vorspulen“ und „Zurücksetzen“. Im Demo-Modus zusätzlich das Käfer-Menü oben rechts (am Desktop unten in der Seitenleiste) und „Tag vorspulen“ auf der Startseite.
 
 ## Inhalte
 

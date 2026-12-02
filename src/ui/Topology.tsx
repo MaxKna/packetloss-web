@@ -108,11 +108,11 @@ export function TopologyView({ S, step, color }: { S: SessionModel; step: Lesson
   }
   return (
     <>
-      <Tag2 text="entdecken · netzplan" color={color} />
+      <Tag2 text="Entdecken · Netzplan" color={color} />
       {step.title && <H2 t={step.title} />}
       {step.lead && <p class="lead">{step.lead}</p>}
-      <div class="row mono muted" style={{ fontSize: '12px' }}>
-        <span class="grow">{asking ? 'frage' : 'tippe die geräte an'}</span>
+      <div class="row muted fs-foot" style={{ gap: '12px' }}>
+        <span class="grow">{asking ? 'Frage' : 'Tippe die Geräte an'}</span>
         <span class="tnum">{seenN}/{need} erkundet</span>
       </div>
       <div class="topo-layout">
@@ -122,13 +122,13 @@ export function TopologyView({ S, step, color }: { S: SessionModel; step: Lesson
             <div class="infopanel">
               <DeviceGlyph kind={focus.kind} accent={color} />
               <div class="col" style={{ gap: '4px' }}>
-                <span style={{ fontSize: '15px', fontWeight: 600 }}>{focus.label}</span>
-                <span class="ink2" style={{ fontSize: '14px' }}><Inline text={focus.info} /></span>
+                <span class="fs-body semi">{focus.label}</span>
+                <span class="ink2 fs-body"><Inline text={focus.info} /></span>
               </div>
             </div>
           ) : (
             <div class="infopanel desk" aria-hidden="true">
-              <span class="muted" style={{ fontSize: '14px' }}>Klicke ein Gerät im Plan an. Hier erscheint dann, was es tut.</span>
+              <span class="muted fs-body">Klicke ein Gerät im Plan an. Hier erscheint dann, was es tut.</span>
             </div>
           )}
       </div>
@@ -141,18 +141,18 @@ function AskPanel({ S, ask, label, color }: { S: SessionModel; ask: TopoAsk; lab
     const ok = S.askPick === ask.answer
     return (
       <div class="infopanel col" style={{ gap: '6px', background: ok ? 'var(--okSoft)' : 'var(--badSoft)' }}>
-        <span class={`mono ${ok ? 'okc' : 'badc'}`} style={{ fontSize: '13px', fontWeight: 600 }}>
-          {ok ? '✓ richtig' : `✗ nicht ganz · gemeint ist ${label(ask.answer)}`}
+        <span class={`fs-head semi ${ok ? 'okc' : 'badc'}`}>
+          {ok ? '✓ Richtig' : `✗ Nicht ganz, gemeint ist ${label(ask.answer)}`}
         </span>
-        {ask.explain && <span class="ink2" style={{ fontSize: '14px' }}><Inline text={ask.explain} /></span>}
+        {ask.explain && <span class="ink2 fs-body"><Inline text={ask.explain} /></span>}
       </div>
     )
   }
   return (
     <div class="infopanel col" style={{ gap: '6px' }}>
-      <span class="mono" style={{ fontSize: '12px', color }}>frage</span>
-      <span style={{ fontSize: '16px', fontWeight: 600 }}>{ask.prompt}</span>
-      <span class="muted" style={{ fontSize: '13px' }}>Tippe das Gerät im Plan an.</span>
+      <span class="fs-foot semi" style={{ color }}>Frage</span>
+      <span class="fs-head semi">{ask.prompt}</span>
+      <span class="muted fs-callout">Tippe das Gerät im Plan an.</span>
     </div>
   )
 }

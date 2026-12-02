@@ -4,7 +4,7 @@ import { Fmt, Sec, type Lesson, type LearningPath, type Section } from '../kerne
 import type { NodeState } from '../kernel/engine'
 import { pathTint } from '../kernel/palette'
 import { alpha, useE, useK, useTint } from './ctx'
-import { AddonBadge, BrandBanner, Btn, Eyebrow, Hairline, Label2, MonoLink, Note, Panel, RBar, Segs } from './bits'
+import { AddonBadge, BrandBanner, Btn, Eyebrow, Hairline, Icon, Label2, MonoLink, Note, Panel, RBar, Segs, sentence } from './bits'
 import { Illo } from './Illo'
 import { TabPage } from './Page'
 
@@ -20,7 +20,7 @@ export function CoursesView() {
 
 function BackLink({ text }: { text: string }) {
   const E = useE()
-  return <button type="button" class="back" onClick={() => E.setCoursesPath(E.coursesPath.slice(0, -1))}>← {text}</button>
+  return <button type="button" class="back" onClick={() => E.setCoursesPath(E.coursesPath.slice(0, -1))}>{Icon.chevronLeft()}{text}</button>
 }
 
 function PathList() {
@@ -28,7 +28,7 @@ function PathList() {
   return (
     <TabPage class="courses-list">
       <div class="stack6">
-        <Eyebrow text={`${E.paths.length} lernpfade · ${new Set(E.paths.flatMap((p) => p.sections)).size} abschnitte`} />
+        <Eyebrow text={`${E.paths.length} Lernpfade · ${new Set(E.paths.flatMap((p) => p.sections)).size} Abschnitte`} />
         <h1 class="h1">Lernpfade</h1>
         <p class="lead muted">Jeder Pfad ist eine empfohlene Reihenfolge. Jeden Abschnitt kannst du auch einzeln starten.</p>
       </div>
@@ -52,16 +52,16 @@ function PathTile({ P }: { P: LearningPath }) {
       onClick={() => E.setCoursesPath([{ kind: 'path', id: P.id }])}>
       <div class="art" style={{ background: alpha(c, 0.08), borderBottom: `1px solid ${alpha(c, 0.18)}` }}>
         <Illo kind={P.art} color={c} />
-        {home && <span class="home" style={{ color: c, background: alpha(k.surface, 0.85) }}>● startseite</span>}
+        {home && <span class="home" style={{ color: c, background: alpha(k.surface, 0.85) }}>Startseite</span>}
       </div>
       <div class="body">
         <div class="name">{P.name}</div>
-        <div class="meta muted">{P.sections.length} abschnitte · {Fmt.dur(total)}</div>
+        <div class="meta muted">{P.sections.length} Abschnitte · {Fmt.dur(total)}</div>
         <div style={{ paddingTop: '2px' }}><Segs path={P} /></div>
         <div class="meta trunc">
-          {active !== undefined ? <span style={{ color: c }}>weiter: {E.C.section(active).name.toLowerCase()} →</span>
+          {active !== undefined ? <span style={{ color: c }}>Weiter: {E.C.section(active).name}</span>
             : done > 0 ? <span class="muted">{done} von {P.sections.length} fertig</span>
-              : <span class="faint">noch nicht begonnen</span>}
+              : <span class="muted">Noch nicht begonnen</span>}
         </div>
       </div>
     </button>
@@ -74,24 +74,24 @@ function PathDetail({ pid }: { pid: string }) {
   const total = P.sections.reduce((a, s) => a + Sec.minutes(E.C.section(s)), 0)
   return (
     <TabPage class="courses-path">
-      <BackLink text="lernpfade" />
+      <BackLink text="Lernpfade" />
       <div class="split">
         <div class="split-side sticky">
           <div class="hero">
             <Illo kind={P.art} color={c} class="ghost" />
-            <Eyebrow text={`pfad/${P.id}`} />
             <h1 class="h1 big">{P.name}</h1>
             <p class="lead">{P.desc}</p>
-            <div class="mono muted" style={{ fontSize: '12px' }}>{P.sections.length} abschnitte · {Fmt.dur(total)}</div>
+            <div class="muted fs-foot">{P.sections.length} Abschnitte · {Fmt.dur(total)}</div>
             <Segs path={P} />
             {E.state.path === pid
-              ? <div class="mono" style={{ fontSize: '12px', color: c }}>● auf deiner startseite</div>
+              ? <div class="fs-foot medium" style={{ color: c }}>Auf deiner Startseite</div>
               : <div><Btn s="outline" small full={false} onClick={() => E.setHomePath(pid)}>Auf die Startseite</Btn></div>}
           </div>
         </div>
         <div class="split-main">
           <div class="stack10">
-            <Label2 text="abschnitte · empfohlene reihenfolge, jeder einzeln startbar" />
+            <Label2 text="Abschnitte" />
+            <Note text="Empfohlene Reihenfolge. Jeden Abschnitt kannst du auch einzeln starten." />
             <div class="col">
               {P.sections.map((sid, i) => (
                 <div key={sid}>
@@ -112,9 +112,9 @@ function StatusText({ sid }: { sid: string }) {
   const s = E.C.section(sid), st = E.state.courses[sid]
   const [t, c] = st === 'done' ? ['fertig', 'var(--ok)']
     : st === 'active' ? ['aktiv', tint(E.colorOf(sid))]
-      : s.soon ? (E.state.watch.includes(sid) ? ['vorgemerkt', 'var(--warn)'] : ['bald', 'var(--faint)'])
+      : s.soon ? (E.state.watch.includes(sid) ? ['vorgemerkt', 'var(--warn)'] : ['bald', 'var(--muted)'])
         : ['verfügbar', 'var(--ink)']
-  return <span class="mono nowrap" style={{ fontSize: '12px', color: c }}>{t}</span>
+  return <span class="secstat" style={{ color: c }}>{sentence(t)}</span>
 }
 
 function SectionRow({ sid, idx, P }: { sid: string; idx: number; P: LearningPath }) {
@@ -130,7 +130,7 @@ function SectionRow({ sid, idx, P }: { sid: string; idx: number; P: LearningPath
       <span class="grow col" style={{ gap: '2px' }}>
         {addon && <AddonBadge addon={addon} color={c} />}
         <span class="name" style={{ color: soon ? 'var(--muted)' : 'var(--ink)' }}>{s.name}</span>
-        <span class="sub">{s.sub} · {s.lessons.length} lektionen{others.length ? ` · auch in ${others.map((o) => o.short).join(', ')}` : ''}</span>
+        <span class="sub">{s.sub} · {s.lessons.length} Lektionen{others.length ? ` · auch in ${others.map((o) => o.short).join(', ')}` : ''}</span>
       </span>
       <StatusText sid={sid} />
     </button>
@@ -152,34 +152,34 @@ function SectionDetail({ sid }: { sid: string }) {
   const addon = E.C.addonOf(sid)
   return (
     <TabPage class="courses-section">
-      <BackLink text={P.name.toLowerCase()} />
+      <BackLink text={P.name} />
       {addon?.brand && <BrandBanner addon={addon} />}
       <div class="hero">
         <Illo kind={s.art} color={c} class="ghost" />
-        <Eyebrow text={`§${Fmt.pad(P.sections.indexOf(sid) + 1)} · ${s.level.toLowerCase()} · ${s.lessons.length} lektionen · ${Fmt.dur(Sec.minutes(s))}`} />
+        <Eyebrow text={`§${Fmt.pad(P.sections.indexOf(sid) + 1)} · ${s.level} · ${s.lessons.length} Lektionen · ${Fmt.dur(Sec.minutes(s))}`} />
         {addon && !addon.brand && <AddonBadge addon={addon} color={c} />}
         <h1 class="h1 big">{s.name}</h1>
         <p class="lead">{s.desc}</p>
-        {others.length > 0 && <div class="mono muted" style={{ fontSize: '12px' }}>auch im pfad {others.map((o) => o.name).join(', ')}</div>}
+        {others.length > 0 && <div class="muted fs-foot">Auch im Pfad {others.map((o) => o.name).join(', ')}</div>}
       </div>
       <div class="split">
         <div class="split-side sticky">
           <Panel><StartPanel sid={sid} s={s} st={st} c={c} /></Panel>
           {s.learn && (
             <div class="stack10">
-              <Label2 text="lernziele" />
+              <Label2 text="Lernziele" />
               <div class="stack8">
                 {s.learn.map((x) => (
                   <div key={x} class="row base" style={{ gap: '6px' }}>
-                    <span class="mono" style={{ fontSize: '14px', color: c, width: '18px', flex: 'none' }}>→</span>
-                    <span style={{ fontSize: '14.5px' }}>{x}</span>
+                    <span class="mono fs-callout" style={{ color: c, width: '18px', flex: 'none' }}>→</span>
+                    <span class="fs-body">{x}</span>
                   </div>
                 ))}
               </div>
             </div>
           )}
           <div class="stack10">
-            <Label2 text="voraussetzungen" />
+            <Label2 text="Voraussetzungen" />
             {s.prereq.length === 0 ? <Note text="Keine. Du kannst direkt einsteigen." /> : (
               <>
                 <div class="wrap">
@@ -200,7 +200,7 @@ function SectionDetail({ sid }: { sid: string }) {
         </div>
         <div class="split-main">
           <div class="stack10">
-            <Label2 text="lektionen · in deinem tempo" />
+            <Label2 text="Lektionen" />
             {Sec.allReal(s) ? <LessonRail sid={sid} color={c} openRow={openRow} setOpenRow={setOpenRow} />
               : <Note text={`${s.lessons.length} Lektionen werden gerade erstellt.`} />}
             {sid === 'bigo' && <Note text="Im Prototyp ist nur Lektion 01 spielbar." />}
@@ -226,7 +226,7 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
     const due = E.C.atomsOf(sid).filter((a) => E.isDue(a)).length
     return (
       <>
-        <Eyebrow text="status: fertig" />
+        <Eyebrow text="Fertig" color="var(--ok)" />
         <p class="lead" style={{ color: 'var(--ink)' }}>Die Konzepte sind in der Wiederholung{due > 0 ? `, ${due} davon heute fällig.` : ' und gerade nicht fällig.'}</p>
         <RBar r={E.topicR(sid)} />
         {due > 0 && <div><Btn small full={false} onClick={() => E.startSession('review', { topic: sid })}>Diesen Abschnitt wiederholen</Btn></div>}
@@ -240,7 +240,7 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
     const f = Sec.firstPlayable(s)
     return (
       <>
-        <Eyebrow text="status: aktiv" />
+        <Eyebrow text="Aktiv" color={c} />
         <p class="lead" style={{ color: 'var(--ink)' }}>
           {next !== undefined
             ? `Nächste Lektion: ${Fmt.pad(next + 1)} · ${s.lessons[next]?.t ?? ''}` + (playable ? '' : '. Noch nicht spielbar.')
@@ -250,7 +250,7 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
           ? (
             <>
               <div><Btn s={{ tint: c }} small full={false} onClick={() => E.requestLesson(sid, next)}>Lektion {Fmt.pad(next + 1)} starten →</Btn></div>
-              {E.budgetHint(sid, next) && <div class="mono muted" style={{ fontSize: '12px' }}>tagesbudget erreicht · neu heute {E.newToday}/{E.prefs.budget}</div>}
+              {E.budgetHint(sid, next) && <div class="muted fs-foot">Tagesbudget erreicht: heute {E.newToday} von {E.prefs.budget} neu</div>}
             </>
           )
           : f !== undefined
@@ -258,13 +258,13 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
             : null}
         {hasPlacement && (E.state.place
           ? (
-            <div class="row wrap mono muted" style={{ gap: '4px', fontSize: '12px' }}>
-              einstufung: {E.placeCount('known')} bekannt · {E.placeCount('partial')} kürzer · {E.placeCount('new')} neu ·
+            <div class="row wrap muted fs-foot" style={{ gap: '4px 8px' }}>
+              Einstufung: {E.placeCount('known')} bekannt · {E.placeCount('partial')} kürzer · {E.placeCount('new')} neu ·
               <MonoLink text="neu einstufen" onClick={() => E.startSession('placement', { topic: sid })} />
             </div>
           ) : (
-            <div class="row wrap mono muted" style={{ gap: '4px', fontSize: '12px' }}>
-              vorwissen?
+            <div class="row wrap muted fs-foot" style={{ gap: '4px 8px' }}>
+              Vorwissen?
               <MonoLink text="einstufung nachholen" onClick={() => E.startSession('placement', { topic: sid })} />
             </div>
           ))}
@@ -291,7 +291,7 @@ function StartPanel({ sid, s, st, c }: { sid: string; s: Section; st: string | u
   }
   return (
     <>
-      <Eyebrow text="status: verfügbar" />
+      <Eyebrow text="Verfügbar" />
       <p class="lead" style={{ color: 'var(--ink)' }}>Für diesen Abschnitt gibt es noch keine spielbaren Lektionen.</p>
     </>
   )
@@ -316,9 +316,9 @@ function LessonRail({ sid, color, openRow, setOpenRow }: { sid: string; color: s
             </div>
             <div class="grow col">
               <button type="button" class="head" aria-expanded={open} onClick={() => setOpenRow(open ? null : i)}>
-                <span class="mono" style={{ fontSize: '12px', color: ns === 'current' ? color : 'var(--faint)' }}>{Fmt.pad(i + 1)}</span>
-                <span class="grow" style={{ fontSize: '15px', fontWeight: ns === 'current' ? 600 : 500, color: ns === 'locked' ? 'var(--muted)' : 'var(--ink)' }}>{L.t ?? 'In Arbeit'}</span>
-                <span class="mono faint nowrap" style={{ fontSize: '12px' }}>{L.min} min</span>
+                <span class="mono fs-foot" style={{ color: ns === 'current' ? color : 'var(--muted)' }}>{Fmt.pad(i + 1)}</span>
+                <span class="grow t" style={{ fontWeight: ns === 'current' ? 600 : 500, color: ns === 'locked' ? 'var(--muted)' : 'var(--ink)' }}>{L.t ?? 'In Arbeit'}</span>
+                <span class="mono muted nowrap fs-foot">{L.min} min</span>
               </button>
               {open && <div class="detail"><LessonDetail sid={sid} i={i} ns={ns} L={L} color={color} /></div>}
             </div>
@@ -331,14 +331,14 @@ function LessonRail({ sid, color, openRow, setOpenRow }: { sid: string; color: s
 
 function LessonDetail({ sid, i, ns, L, color }: { sid: string; i: number; ns: NodeState; L: Lesson; color: string }) {
   const E = useE()
-  const status = (t: string) => <div class="mono muted" style={{ fontSize: '12px' }}>{t}</div>
+  const status = (t: string) => <div class="muted fs-foot">{t}</div>
   let body
   if (Sec.isPlayable(E.C.section(sid), i) && ns !== 'locked') {
     const known = E.placeResult(sid, i) === 'known', learned = E.lessonLearned(sid, i)
     body = (
       <>
-        {status(known ? 'status: laut einstufung bekannt' : learned ? 'status: erledigt'
-          : E.budgetHint(sid, i) ? 'status: bereit · tagesbudget erreicht' : 'status: bereit')}
+        {status(known ? 'Laut Einstufung bekannt' : learned ? 'Erledigt'
+          : E.budgetHint(sid, i) ? 'Bereit · Tagesbudget erreicht' : 'Bereit')}
         <div class="row wrap" style={{ gap: '14px' }}>
           <Btn s={{ tint: color }} small full={false} onClick={() => E.requestLesson(sid, i)}>
             {(known ? 'Trotzdem ansehen' : learned ? 'Nochmal üben' : 'Starten') + ' →'}
@@ -349,14 +349,14 @@ function LessonDetail({ sid, i, ns, L, color }: { sid: string; i: number; ns: No
       </>
     )
   } else {
-    body = status(ns === 'done' ? 'status: erledigt · konzepte in der wiederholung'
-      : ns === 'known' ? 'status: laut einstufung bekannt · direkt in der wiederholung'
-        : ns === 'current' ? 'status: als nächstes · im prototyp noch nicht gebaut'
-          : `status: gesperrt · wird frei nach ${Fmt.pad(i)}`)
+    body = status(ns === 'done' ? 'Erledigt · Konzepte in der Wiederholung'
+      : ns === 'known' ? 'Laut Einstufung bekannt · direkt in der Wiederholung'
+        : ns === 'current' ? 'Als Nächstes · noch nicht gebaut'
+          : `Gesperrt · wird frei nach ${Fmt.pad(i)}`)
   }
   return (
     <>
-      {L.k && <div class="ink2" style={{ fontSize: '14px' }}>{L.k}</div>}
+      {L.k && <div class="ink2 fs-body">{L.k}</div>}
       {body}
     </>
   )

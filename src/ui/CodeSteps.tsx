@@ -40,8 +40,8 @@ export function FillView({ S, step, color }: { S: SessionModel; step: LessonStep
   const d = useDrag((t, blank) => S.dropTile(step, t, blank), (t, blank) => marks?.[blank] !== true && S.fillVals[blank] !== t)
   return (
     <>
-      <Header step={step} tag="entdecken · code-lücke" color={color} />
-      <p class="mono muted" style={{ fontSize: '13px', margin: 0 }}>lücke wählen, dann einen baustein antippen, oder ihn in die lücke ziehen · nochmal antippen leert</p>
+      <Header step={step} tag="Entdecken · Code-Lücke" color={color} />
+      <p class="muted fs-foot" style={{ margin: 0 }}>Lücke wählen, dann einen Baustein antippen, oder ihn in die Lücke ziehen. Nochmal antippen leert.</p>
       <CodeBox lang={step.lang}>
         {codeLines(f.code).map((line, i) => (
           <div key={i} class="cl">
@@ -82,7 +82,7 @@ export function FillView({ S, step, color }: { S: SessionModel; step: LessonStep
           ))}
         </div>
       )}
-      {S.solved && <Solved explain={step.explain} note={step.note} revealed={S.revealed} />}
+      {S.solved && <Solved label="✓ Alle Lücken stimmen" explain={step.explain} note={step.note} revealed={S.revealed} />}
     </>
   )
 }
@@ -94,7 +94,7 @@ export function BuglineView({ S, step, color }: { S: SessionModel; step: LessonS
   const last = S.bugWrong[S.bugWrong.length - 1]
   return (
     <>
-      <Header step={step} tag="entdecken · fehler finden" color={color} />
+      <Header step={step} tag="Entdecken · Fehler finden" color={color} />
       <CodeBox lang={step.lang} label="Code, Zeilen zum Antippen">
         {codeLines(b.code).map((line, i) => {
           const n = i + 1
@@ -115,11 +115,11 @@ export function BuglineView({ S, step, color }: { S: SessionModel; step: LessonS
         <div class="hint" role="status">Zeile {last}: {b.notes?.[String(last)] ?? 'Diese Zeile ist in Ordnung.'}</div>
       )}
       {S.solved && (
-        <Solved explain={step.explain} note={step.note} revealed={S.revealed}>
+        <Solved label="✓ Fehler gefunden" explain={step.explain} note={step.note} revealed={S.revealed}>
           <span>Der Fehler steckt in Zeile {b.answer}.</span>
           {b.fix && (
             <span class="col" style={{ gap: '4px' }}>
-              <span class="muted" style={{ fontSize: '13px' }}>So stimmt es:</span>
+              <span class="muted fs-callout">So stimmt es:</span>
               <span class="fixline mono">{b.fix}</span>
             </span>
           )}
@@ -142,10 +142,10 @@ export function StepperView({ S, step, color }: { S: SessionModel; step: LessonS
   const done = S.stepperDone(step)
   return (
     <>
-      <Header step={step} tag="entdecken · schritt für schritt" color={color} />
-      <div class="row mono muted" style={{ fontSize: '12px' }}>
-        <span class="grow">{asking ? 'welchen wert hat ' + f.ask!.var + '?' : f.line !== undefined ? `zeile ${f.line}` : 'zustand'}</span>
-        <span class="tnum">schritt {S.frame + 1}/{s.frames.length}</span>
+      <Header step={step} tag="Entdecken · Schritt für Schritt" color={color} />
+      <div class="row muted fs-foot" style={{ gap: '12px' }}>
+        <span class="grow">{asking ? 'Welchen Wert hat ' + f.ask!.var + '?' : f.line !== undefined ? `Zeile ${f.line}` : 'Zustand'}</span>
+        <span class="tnum">Schritt {S.frame + 1}/{s.frames.length}</span>
       </div>
       {s.code !== undefined && (
         <CodeBox lang={step.lang}>
@@ -181,8 +181,8 @@ export function StepperView({ S, step, color }: { S: SessionModel; step: LessonS
         </table>
         {hasStack && (
           <div class="stack" aria-label="Aufrufstapel">
-            <span class="mono muted" style={{ fontSize: '11.5px' }}>aufrufstapel</span>
-            {stack.length === 0 && <span class="mono faint" style={{ fontSize: '12px' }}>leer</span>}
+            <span class="muted fs-foot">Stapel</span>
+            {stack.length === 0 && <span class="muted fs-foot">Leer</span>}
             {stack.map((x, i) => <span key={i} class={`frame mono ${i === 0 ? 'top' : ''}`} style={i === 0 ? { borderColor: color } : undefined}>{x}</span>)}
           </div>
         )}
@@ -190,8 +190,8 @@ export function StepperView({ S, step, color }: { S: SessionModel; step: LessonS
       {f.text && <div class="comment ink2" aria-live="polite">{f.text}</div>}
       {f.ask && (
         <div class="infopanel col" style={{ gap: '8px', background: answered ? 'var(--okSoft)' : undefined }}>
-          <span class="mono" style={{ fontSize: '12px', color: answered ? 'var(--ok)' : color }}>{answered ? (S.revealed ? 'lösung' : '✓ richtig') : 'frage'}</span>
-          <span style={{ fontSize: '16px', fontWeight: 600 }}>Welchen Wert hat <code class="inl">{f.ask.var}</code> jetzt?</span>
+          <span class="fs-foot semi" style={{ color: answered ? 'var(--ok)' : color }}>{answered ? (S.revealed ? 'Lösung' : '✓ Richtig') : 'Frage'}</span>
+          <span class="fs-head semi">Welchen Wert hat <code class="inl">{f.ask.var}</code> jetzt?</span>
           {!answered && (
             <div class="wrap" role="group" aria-label="Werte">
               {f.ask.options.map((o, i) => {
@@ -205,14 +205,14 @@ export function StepperView({ S, step, color }: { S: SessionModel; step: LessonS
               })}
             </div>
           )}
-          {answered && <span class="ink2" style={{ fontSize: '14px' }}><code class="inl">{f.ask.var}</code> = <code class="inl">{f.ask.answer}</code>{f.ask.why ? ` · ${f.ask.why}` : ''}</span>}
+          {answered && <span class="ink2 fs-body"><code class="inl">{f.ask.var}</code> = <code class="inl">{f.ask.answer}</code>{f.ask.why ? ` · ${f.ask.why}` : ''}</span>}
           {!answered && S.frameWrong.length > 0 && <span class="hint" role="status">Noch nicht – rechne die Zeile nach.</span>}
           {S.canReveal && (
             <div><button type="button" class="btn outline small" onClick={() => S.reveal()}>Lösung zeigen</button></div>
           )}
         </div>
       )}
-      {done && <Solved explain={step.explain} note={step.note} label="✓ durchgespielt" />}
+      {done && <Solved explain={step.explain} note={step.note} label="✓ Durchgerechnet" />}
     </>
   )
 }

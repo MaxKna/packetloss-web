@@ -16,7 +16,7 @@ export function BudgetHintView() {
   return (
     <div class="scrim" onClick={(e) => { if (e.target === e.currentTarget) E.resolveHint('later') }}>
       <div class="dialog" role="alertdialog" aria-modal="true" aria-labelledby="hint-t" aria-describedby="hint-d" ref={first}>
-        <h2 class="h2" id="hint-t" style={{ fontSize: '19px' }}>Für heute hast du genug Neues</h2>
+        <h2 class="h2" id="hint-t">Für heute hast du genug Neues</h2>
         <p class="lead" id="hint-d">
           Du hast heute schon {h.n} neue Konzepte gelernt. Morgen sitzt Neues besser.
           {h.due > 0 && <> Erst {h.due} {h.due === 1 ? 'Wiederholung' : 'Wiederholungen'}?</>}
